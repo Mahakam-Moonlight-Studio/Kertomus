@@ -114,75 +114,107 @@ export function AgentMdSection() {
   }
 
   return (
-    <div id="set-agentmd-editor">
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Icon name="file" size={18} /> agent.md
-        {dirty && <span className="agentmd-dirty">{t('agentmd.unsaved')}</span>}
-      </h1>
-      <div className="subtitle">{scope === 'api' ? t('agentmd.sub') : t('agentmd.localSub')}</div>
+    <div id="set-agentmd-editor" className="agentmd-page desk-page">
+      <header className="desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="file" size={18} /></span>
+            agent.md
+            {dirty && <span className="agentmd-dirty">{t('agentmd.unsaved')}</span>}
+          </h1>
+          <p className="desk-sub">{scope === 'api' ? t('agentmd.sub') : t('agentmd.localSub')}</p>
+        </div>
+      </header>
 
       <div className="agentmd-tabs" role="tablist" aria-label="agent.md">
         <button
+          type="button"
           role="tab"
           data-testid="agentmd-tab-api"
           aria-selected={scope === 'api'}
-          className={scope === 'api' ? 'active' : ''}
+          className={`agentmd-tab ${scope === 'api' ? 'active' : ''}`}
           onClick={() => setScope('api')}
         >
-          <Icon name="server" size={14} /> {t('agentmd.modeApi')}
+          <span className="agentmd-tab-icon" aria-hidden="true"><Icon name="server" size={16} /></span>
+          <span className="agentmd-tab-copy">
+            <b>{t('agentmd.modeApi')}</b>
+            <small>{t('agentmd.apiLaneHint')}</small>
+          </span>
         </button>
         <button
+          type="button"
           role="tab"
           data-testid="agentmd-tab-local"
           aria-selected={scope === 'local'}
-          className={scope === 'local' ? 'active' : ''}
+          className={`agentmd-tab ${scope === 'local' ? 'active' : ''}`}
           onClick={() => setScope('local')}
         >
-          <Icon name="cpu" size={14} /> {t('agentmd.modeLocal')}
+          <span className="agentmd-tab-icon" aria-hidden="true"><Icon name="cpu" size={16} /></span>
+          <span className="agentmd-tab-copy">
+            <b>{t('agentmd.modeLocal')}</b>
+            <small>{t('agentmd.localLaneHint')}</small>
+          </span>
         </button>
       </div>
 
-      <div className="card">
-        {scope === 'api' ? (
-          <div className="row" style={{ marginBottom: 8 }}>
-            <div className="hint" style={{ flex: 1 }}>{t('agentmd.templates')}</div>
-            {TEMPLATES.map((tpl) => (
-              <button key={tpl.id} className="small ghost" onClick={() => setVal(tpl.text)}>{t(`agentmd.tpl.${tpl.id}`)}</button>
-            ))}
-          </div>
-        ) : (
-          <div className="hint" style={{ marginBottom: 8 }}>{t('agentmd.localHint')}</div>
-        )}
-        <textarea
-          className="agentmd-editor"
-          rows={18}
-          value={value}
-          spellCheck={false}
-          placeholder={'# My agent rules\n- Always answer in English\n- Prefer concise prose…'}
-          onChange={(e) => setVal(e.target.value)}
-        />
-        <div className="row" style={{ marginTop: 8, alignItems: 'center' }}>
-          <div className="hint" style={{ flex: 1 }}>
+      <section className="card agentmd-card">
+        <div className={`agentmd-toolbar ${scope === 'local' ? 'is-note' : ''}`}>
+          {scope === 'api' ? (
+            <>
+              <span className="agentmd-toolbar-label"><Icon name="file" size={12} /> {t('agentmd.templates')}</span>
+              <div className="agentmd-template-row">
+                {TEMPLATES.map((tpl) => (
+                  <button key={tpl.id} type="button" className="agentmd-template" onClick={() => setVal(tpl.text)}>
+                    {t(`agentmd.tpl.${tpl.id}`)}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="agentmd-local-hint">
+              <Icon name="cpu" size={13} />
+              <span>{t('agentmd.localHint')}</span>
+            </div>
+          )}
+        </div>
+        <div className="agentmd-editor-wrap">
+          <textarea
+            className="agentmd-editor"
+            rows={18}
+            value={value}
+            spellCheck={false}
+            placeholder={'# My agent rules\n- Always answer in English\n- Prefer concise prose…'}
+            onChange={(e) => setVal(e.target.value)}
+          />
+        </div>
+        <div className="agentmd-foot">
+          <span className="agentmd-counter">
             {t('agentmd.counter')
               .replace('{chars}', String(value.length))
               .replace('{tokens}', String(Math.round(value.length / 4)))}
+          </span>
+          <div className="agentmd-foot-actions">
+            <button type="button" className="ghost" onClick={() => setShowPreview((v) => !v)} aria-expanded={showPreview}>
+              <Icon name="book" size={13} /> {showPreview ? t('agentmd.hidePreview') : t('agentmd.showPreview')}
+            </button>
+            <span className="agentmd-foot-sep" aria-hidden="true" />
+            <button type="button" className="ghost" disabled={!dirty} onClick={() => setVal(null)}>{t('agentmd.discard')}</button>
+            <button type="button" className="ghost" onClick={restoreDefault}>{t('agentmd.restore')}</button>
+            <button type="button" className="primary" data-testid="agentmd-save" disabled={!dirty} onClick={save}>
+              <Icon name="check" size={14} /> {t('agentmd.save')}
+            </button>
           </div>
-          <button className="ghost" onClick={() => setShowPreview((v) => !v)}>
-            <Icon name="book" size={14} /> {showPreview ? t('agentmd.hidePreview') : t('agentmd.showPreview')}
-          </button>
-          <button className="ghost" disabled={!dirty} onClick={() => setVal(null)}>{t('agentmd.discard')}</button>
-          <button className="ghost" onClick={restoreDefault}>{t('agentmd.restore')}</button>
-          <button className="primary" data-testid="agentmd-save" disabled={!dirty} onClick={save}>
-            <Icon name="check" size={14} /> {t('agentmd.save')}
-          </button>
         </div>
-      </div>
+      </section>
 
       {showPreview && (
-        <div className="card">
-          <div className="hint" style={{ marginBottom: 8 }}>{t('agentmd.previewHint')}</div>
+        <section className="card agentmd-preview-card">
+          <div className="agentmd-preview-head">
+            <span className="agentmd-preview-title"><Icon name="book" size={13} /> {t('agentmd.showPreview')}</span>
+            <div className="hint">{t('agentmd.previewHint')}</div>
+          </div>
           <pre className="agentmd-preview">{compiled || t('agentmd.empty')}</pre>
-        </div>
+        </section>
       )}
     </div>
   );

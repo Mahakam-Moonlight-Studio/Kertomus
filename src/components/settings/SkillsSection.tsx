@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useData, useUi, dbCall, runAutomations } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
@@ -65,6 +65,10 @@ function categoryOf(skill: { category?: string }): SkillCategory {
     : 'writing';
 }
 
+function categoryIcon(category: SkillCategory): 'chat' | 'bolt' | 'quill' {
+  return category === 'chat' ? 'chat' : category === 'agent' ? 'bolt' : 'quill';
+}
+
 /**
  * Settings → Skills (v1.3.0 workbench).
  *
@@ -103,6 +107,13 @@ export function SkillsSection() {
   const lab = selected
     ? buildSkillLab(selected, skills, { skillsOn: chatSkillsOn, skillsOff: chatSkillsOff })
     : null;
+
+  // Below 1050px the inspector stacks above the grid; bring it into view when
+  // a card is picked so the click has a visible result.
+  useEffect(() => {
+    if (!selectedId || !window.matchMedia('(max-width: 1050px)').matches) return;
+    document.querySelector('.skills-page .skill-inspector')?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
 
   function startNew(category: SkillCategory = filter === 'all' ? 'writing' : filter) {
     setDraft({ id: null, name: '', description: '', content: '', category });
@@ -241,54 +252,72 @@ export function SkillsSection() {
   }
 
   return (
-    <div id="set-skills-list">
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Icon name="bolt" size={18} /> {t('settings.skills')}
-        <span className="count-badge">{t('skills.activeCount').replace('{n}', String(activeCount))}</span>
-      </h1>
-      <div className="subtitle">{t('skills.sub')}</div>
+    <div id="set-skills-list" className="skills-page desk-page">
+      <header className="desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="bolt" size={18} /></span>
+            {t('settings.skills')}
+            <span className="count-badge desk-count">{t('skills.activeCount').replace('{n}', String(activeCount))}</span>
+          </h1>
+          <p className="desk-sub">{t('skills.sub')}</p>
+        </div>
+        <div className="desk-actions">
+          <button className="primary" onClick={() => startNew()}>
+            <Icon name="plus" size={14} /> {t('skills.add')}
+          </button>
+          <button className="ghost" onClick={() => setGallery(!gallery)} aria-expanded={gallery}>
+            <Icon name="sparkle" size={14} /> {t('skills.templates')}
+          </button>
+          <button className="ghost" onClick={importSkill}><Icon name="download" size={14} /> {t('skills.import')}</button>
+        </div>
+      </header>
 
-      <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
-        <button className="primary" onClick={() => startNew()}>
-          <Icon name="plus" size={14} /> {t('skills.add')}
-        </button>
-        <button className="ghost" onClick={() => setGallery(!gallery)} aria-expanded={gallery}>
-          <Icon name="sparkle" size={14} /> {t('skills.templates')}
-        </button>
-        <button className="ghost" onClick={importSkill}><Icon name="download" size={14} /> {t('skills.import')}</button>
-        <span className="hint">{t('skills.gateHint')}</span>
+      <div className="skills-gate">
+        <Icon name="bolt" size={13} />
+        <span>{t('skills.gateHint')}</span>
       </div>
 
       <div className="skill-filter" role="tablist" aria-label={t('skills.category')}>
         {CATEGORIES.map((category) => (
           <button
             key={category.id}
+            type="button"
             role="tab"
             aria-selected={filter === category.id}
-            className={filter === category.id ? 'active' : 'ghost'}
+            className={filter === category.id ? 'active' : ''}
             onClick={() => setFilter(category.id)}
           >
-            {t(category.key)} <span className="count-badge">{counts[category.id]}</span>
+            <span>{t(category.key)}</span>
+            <span className="skill-filter-count">{counts[category.id]}</span>
           </button>
         ))}
       </div>
 
       {gallery && (
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>{t('skills.templates')}</h3>
+        <section className="card skills-gallery">
+          <div className="skills-gallery-head">
+            <b>{t('skills.templates')}</b>
+            <button type="button" className="small ghost" onClick={() => setGallery(false)} aria-label={t('file.close')} title={t('file.close')}>
+              <Icon name="x" size={13} />
+            </button>
+          </div>
           <div className="skill-templates">
             {TEMPLATES.map((tpl) => (
-              <button key={tpl.id} className="template-card" onClick={() => {
+              <button key={tpl.id} type="button" className="template-card" onClick={() => {
                 setDraft({ id: null, name: tpl.name, description: tpl.description, content: tpl.content, category: tpl.category });
                 setGallery(false);
               }}>
+                <span className="template-card-head">
+                  <span className={`skill-cat-icon cat-${tpl.category}`} aria-hidden="true"><Icon name={categoryIcon(tpl.category)} size={14} /></span>
+                  <span className="skill-card-category">{t(`skills.category.${tpl.category}`)}</span>
+                </span>
                 <b>{t(tpl.key)}</b>
                 <small>{tpl.description || t('skills.template.blankHint')}</small>
-                <span className="skill-card-category">{t(`skills.category.${tpl.category}`)}</span>
               </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       <div className={`skills-workbench ${selected ? 'with-inspector' : ''}`}>
@@ -302,39 +331,45 @@ export function SkillsSection() {
                 key={s.id}
                 className={`skill-card ${enabled ? '' : 'off'} ${selectedId === s.id ? 'selected' : ''}`}
                 onClick={() => setSelectedId(s.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(s.id); }
-                }}
               >
-                <div className="skill-card-head">
-                  <b className="t">{s.name}</b>
-                  <span className="skill-card-category">{t(`skills.category.${category}`)}</span>
-                  {builtin && <span className="v-src builtin">{t('skills.builtin')}</span>}
-                  <span style={{ flex: 1 }} />
-                  <span onClick={(e) => e.stopPropagation()}>
+                <div className="skill-card-top">
+                  <button
+                    type="button"
+                    className="skill-card-main"
+                    onClick={(e) => { e.stopPropagation(); setSelectedId(s.id); }}
+                    aria-pressed={selectedId === s.id}
+                  >
+                    <span className={`skill-cat-icon cat-${category}`} aria-hidden="true"><Icon name={categoryIcon(category)} size={15} /></span>
+                    <span className="skill-card-copy">
+                      <span className="skill-card-head">
+                        <b className="t" title={s.name}>{s.name}</b>
+                      </span>
+                      <span className="skill-card-desc">{s.description || s.content.slice(0, 140)}</span>
+                    </span>
+                  </button>
+                  <span className="skill-card-switch" onClick={(e) => e.stopPropagation()}>
                     <Switch checked={enabled} onChange={(v) => toggle(s, v)} label={s.name} />
+                    <span className={`skill-enable-state ${enabled ? 'on' : ''}`}>{enabled ? t('skills.enabled') : t('skills.disabled')}</span>
                   </span>
                 </div>
-                <div className="skill-card-desc">{s.description || s.content.slice(0, 140)}</div>
                 {savedDisabled === s.id && !enabled && (
                   <div className="skill-note" onClick={(e) => e.stopPropagation()}>
                     <span>{t('skills.savedDisabled')}</span>
-                    <button className="small primary" onClick={() => toggle(s, true)}>{t('skills.enableNow')}</button>
+                    <button type="button" className="small primary" onClick={() => toggle(s, true)}>{t('skills.enableNow')}</button>
                   </div>
                 )}
-                <div className="skill-card-actions" onClick={(e) => e.stopPropagation()}>
-                  <button className="small" onClick={() => setDraft({ id: s.id, name: s.name, description: s.description || '', content: s.content, category })}>
-                    <Icon name="pencil" size={12} /> {t('models.edit')}
+                <div className="skill-card-foot">
+                  <span className="skill-card-category">{t(`skills.category.${category}`)}</span>
+                  {builtin && <span className="v-src builtin">{t('skills.builtin')}</span>}
+                  <button
+                    type="button"
+                    className="skill-card-details"
+                    onClick={(e) => { e.stopPropagation(); setSelectedId(s.id); }}
+                    aria-label={t('skills.details')}
+                    title={t('skills.details')}
+                  >
+                    <Icon name="chevronRight" size={12} />
                   </button>
-                  <button className="small ghost" onClick={() => duplicate(s)}>{t('skills.duplicate')}</button>
-                  <button className="small ghost" onClick={() => exportSkill(s)}>{t('skills.export')}</button>
-                  {builtin ? (
-                    <button className="small ghost" onClick={() => reset(s)}>{t('skills.reset')}</button>
-                  ) : (
-                    <button className="small danger" onClick={() => remove(s)} aria-label={t('confirm.delete')}><Icon name="trash" size={12} /></button>
-                  )}
                 </div>
               </div>
             );
@@ -347,117 +382,126 @@ export function SkillsSection() {
         {selected && (
           <aside className="skill-inspector" aria-label={t('skills.details')}>
             <div className="skill-inspector-head">
-              <h3>{selected.name}</h3>
-              <button className="small ghost" onClick={() => setSelectedId(null)} aria-label={t('confirm.cancel')}>
+              <span className={`skill-cat-icon cat-${categoryOf(selected)}`} aria-hidden="true">
+                <Icon name={categoryIcon(categoryOf(selected))} size={16} />
+              </span>
+              <div className="skill-inspector-title">
+                <span className="skill-inspector-kicker">{t('skills.details')}</span>
+                <h3>{selected.name}</h3>
+              </div>
+              <button type="button" className="skill-inspector-close" onClick={() => setSelectedId(null)} aria-label={t('file.close')} title={t('file.close')}>
                 <Icon name="x" size={13} />
               </button>
             </div>
-            <div className="skill-inspector-meta">
-              <span className="skill-card-category">{t(`skills.category.${categoryOf(selected)}`)}</span>
-              {Number(selected.builtin) === 1 && <span className="v-src builtin">{t('skills.builtin')}</span>}
-              <span className={`library-badge ${Number(selected.enabled) === 1 ? 'current' : ''}`}>
-                {Number(selected.enabled) === 1 ? t('skills.enabled') : t('skills.disabled')}
-              </span>
-            </div>
-            <div className="skill-inspector-desc">
-              {selected.description || t('skills.noDescription')}
-            </div>
-            <div className="skill-inspector-actions">
-              <span className="switch-row">
-                <Switch
-                  checked={Number(selected.enabled) === 1}
-                  onChange={(v) => toggle(selected, v)}
-                  label={selected.name}
-                />
-                <span>{Number(selected.enabled) === 1 ? t('skills.enabled') : t('skills.disabled')}</span>
-              </span>
-              <button className="small" onClick={() => setDraft({
-                id: selected.id,
-                name: selected.name,
-                description: selected.description || '',
-                content: selected.content,
-                category: categoryOf(selected)
-              })}>
-                <Icon name="pencil" size={12} /> {t('models.edit')}
-              </button>
-              <button className="small ghost" onClick={() => duplicate(selected)}>{t('skills.duplicate')}</button>
-              <button className="small ghost" onClick={() => exportSkill(selected)}>{t('skills.export')}</button>
-              {Number(selected.builtin) === 1 ? (
-                <button className="small ghost" onClick={() => reset(selected)}>{t('skills.reset')}</button>
-              ) : (
-                <button className="small danger" onClick={() => remove(selected)}>
-                  <Icon name="trash" size={12} /> {t('skills.delete')}
+            <div className="skill-inspector-body">
+              <div className="skill-inspector-meta">
+                <span className="skill-card-category">{t(`skills.category.${categoryOf(selected)}`)}</span>
+                {Number(selected.builtin) === 1 && <span className="v-src builtin">{t('skills.builtin')}</span>}
+              </div>
+              <div className="skill-inspector-desc">
+                {selected.description || t('skills.noDescription')}
+              </div>
+              <div className="skill-inspector-status">
+                <span className="switch-row">
+                  <Switch
+                    checked={Number(selected.enabled) === 1}
+                    onChange={(v) => toggle(selected, v)}
+                    label={selected.name}
+                  />
+                  <span>{Number(selected.enabled) === 1 ? t('skills.enabled') : t('skills.disabled')}</span>
+                </span>
+              </div>
+              <div className="skill-inspector-actions">
+                <button type="button" className="small" onClick={() => setDraft({
+                  id: selected.id,
+                  name: selected.name,
+                  description: selected.description || '',
+                  content: selected.content,
+                  category: categoryOf(selected)
+                })}>
+                  <Icon name="pencil" size={12} /> {t('skills.edit')}
                 </button>
+                <button type="button" className="small ghost" onClick={() => duplicate(selected)}>{t('skills.duplicate')}</button>
+                <button type="button" className="small ghost" onClick={() => exportSkill(selected)}>{t('skills.export')}</button>
+                {Number(selected.builtin) === 1 ? (
+                  <button type="button" className="small ghost" onClick={() => reset(selected)}>{t('skills.reset')}</button>
+                ) : (
+                  <button type="button" className="small danger" onClick={() => remove(selected)}>
+                    <Icon name="trash" size={12} /> {t('skills.delete')}
+                  </button>
+                )}
+              </div>
+              {savedDisabled === selected.id && Number(selected.enabled) !== 1 && (
+                <div className="skill-note">
+                  <span>{t('skills.savedDisabled')}</span>
+                  <button type="button" className="small primary" onClick={() => toggle(selected, true)}>{t('skills.enableNow')}</button>
+                </div>
+              )}
+              <div className="skill-inspector-section">
+                <label className="hint">{t('skills.content')}</label>
+                <pre className="skill-inspector-content">{selected.content}</pre>
+              </div>
+              {lab && (
+                <div className="skill-lab">
+                  <div className="skill-lab-head">
+                    <b>{t('skills.lab.title')}</b>
+                    <span>{t('skills.lab.hint')}</span>
+                  </div>
+                  <div className="skill-lab-stats">
+                    <span>{t('skills.lab.size').replace('{tokens}', String(lab.tokens)).replace('{chars}', lab.chars.toLocaleString())}</span>
+                    <span>{t(activeChat ? 'skills.lab.activeSet' : 'skills.lab.activeGlobal').replace('{n}', String(lab.activeCount)).replace('{used}', lab.activeChars.toLocaleString()).replace('{max}', lab.budget.toLocaleString())}</span>
+                  </div>
+                  {activeChat && categoryOf(selected) !== chatDesk && (
+                    <div className="skill-lab-warn">
+                      {t('skills.lab.mismatch')
+                        .replace('{skill}', t(`skills.category.${categoryOf(selected)}`))
+                        .replace('{chat}', t(`skills.category.${chatDesk}`))}
+                    </div>
+                  )}
+                  <div>
+                    <label className="hint">{t('skills.lab.preview')}</label>
+                    <pre className="skill-lab-preview">{lab.body}</pre>
+                  </div>
+                  {lab.truncated && <div className="skill-lab-warn danger">{t('skills.lab.truncated')}</div>}
+                  {lab.issues.length > 0 ? (
+                    <div className="skill-lab-issues">
+                      <div className="hint">{t('skills.lab.issues')}</div>
+                      {lab.issues.map((issue) => (
+                        <button
+                          key={`${issue.kind}-${issue.id}`}
+                          type="button"
+                          className={`skill-lab-issue ${issue.kind}`}
+                          onClick={() => setSelectedId(issue.id)}
+                          title={t('skills.details')}
+                        >
+                          {issue.kind === 'duplicate'
+                            ? t('skills.lab.duplicate').replace('{name}', issue.name)
+                            : issue.kind === 'overlap'
+                              ? t('skills.lab.overlap').replace('{name}', issue.name).replace('{terms}', issue.shared.join(', '))
+                              : t('skills.lab.tension')
+                                .replace('{name}', issue.name)
+                                .replace('{topic}', t(`skills.lab.tension.${issue.topic}`))}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="skill-lab-clear">{t('skills.lab.clear')}</div>
+                  )}
+                  {activeChat ? (
+                    <button
+                      type="button"
+                      className={`small ${selectedInChat ? '' : 'primary'}`}
+                      disabled={selectedInChat}
+                      onClick={() => void useInChat(selected)}
+                    >
+                      {selectedInChat ? t('skills.lab.activeInChat') : t('skills.lab.useInChat')}
+                    </button>
+                  ) : (
+                    <div className="hint">{t('skills.lab.noChat')}</div>
+                  )}
+                </div>
               )}
             </div>
-            {savedDisabled === selected.id && Number(selected.enabled) !== 1 && (
-              <div className="skill-note">
-                <span>{t('skills.savedDisabled')}</span>
-                <button className="small primary" onClick={() => toggle(selected, true)}>{t('skills.enableNow')}</button>
-              </div>
-            )}
-            <div>
-              <label className="hint">{t('skills.content')}</label>
-              <pre className="skill-inspector-content">{selected.content}</pre>
-            </div>
-            {lab && (
-              <div className="skill-lab">
-                <div className="skill-lab-head">
-                  <b>{t('skills.lab.title')}</b>
-                  <span>{t('skills.lab.hint')}</span>
-                </div>
-                <div className="skill-lab-stats">
-                  <span>{t('skills.lab.size').replace('{tokens}', String(lab.tokens)).replace('{chars}', lab.chars.toLocaleString())}</span>
-                  <span>{t(activeChat ? 'skills.lab.activeSet' : 'skills.lab.activeGlobal').replace('{n}', String(lab.activeCount)).replace('{used}', lab.activeChars.toLocaleString()).replace('{max}', lab.budget.toLocaleString())}</span>
-                </div>
-                {activeChat && categoryOf(selected) !== chatDesk && (
-                  <div className="skill-lab-warn">
-                    {t('skills.lab.mismatch')
-                      .replace('{skill}', t(`skills.category.${categoryOf(selected)}`))
-                      .replace('{chat}', t(`skills.category.${chatDesk}`))}
-                  </div>
-                )}
-                <div>
-                  <label className="hint">{t('skills.lab.preview')}</label>
-                  <pre className="skill-lab-preview">{lab.body}</pre>
-                </div>
-                {lab.truncated && <div className="skill-lab-warn danger">{t('skills.lab.truncated')}</div>}
-                {lab.issues.length > 0 ? (
-                  <div className="skill-lab-issues">
-                    <div className="hint">{t('skills.lab.issues')}</div>
-                    {lab.issues.map((issue) => (
-                      <button
-                        key={`${issue.kind}-${issue.id}`}
-                        className={`skill-lab-issue ${issue.kind}`}
-                        onClick={() => setSelectedId(issue.id)}
-                        title={t('skills.details')}
-                      >
-                        {issue.kind === 'duplicate'
-                          ? t('skills.lab.duplicate').replace('{name}', issue.name)
-                          : issue.kind === 'overlap'
-                            ? t('skills.lab.overlap').replace('{name}', issue.name).replace('{terms}', issue.shared.join(', '))
-                            : t('skills.lab.tension')
-                              .replace('{name}', issue.name)
-                              .replace('{topic}', t(`skills.lab.tension.${issue.topic}`))}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="skill-lab-clear">{t('skills.lab.clear')}</div>
-                )}
-                {activeChat ? (
-                  <button
-                    className={`small ${selectedInChat ? '' : 'primary'}`}
-                    disabled={selectedInChat}
-                    onClick={() => void useInChat(selected)}
-                  >
-                    {selectedInChat ? t('skills.lab.activeInChat') : t('skills.lab.useInChat')}
-                  </button>
-                ) : (
-                  <div className="hint">{t('skills.lab.noChat')}</div>
-                )}
-              </div>
-            )}
           </aside>
         )}
       </div>
