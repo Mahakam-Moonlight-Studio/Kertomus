@@ -15,6 +15,7 @@ same local studio, with a name that finally fits.
 [**Download**](https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases/latest) ·
 [Website](https://mahakam-moonlight-studio.github.io/Kertomus/) ·
 [Product Hunt](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social) ·
+[Discord](https://discord.gg/3pQK84u9Gk) ·
 [Handbook](docs/HANDBOOK.md) ·
 [Panduan (ID)](docs/HANDBOOK.id.md) ·
 [Changelog](CHANGELOG.md) ·
@@ -24,6 +25,7 @@ same local studio, with a name that finally fits.
 [![CI](https://img.shields.io/github/actions/workflow/status/Mahakam-Moonlight-Studio/Kertomus/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Mahakam-Moonlight-Studio/Kertomus/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/Mahakam-Moonlight-Studio/Kertomus?style=flat-square)](LICENSE)
 [![Product Hunt](https://img.shields.io/badge/Product%20Hunt-Kertomus-ff6154?style=flat-square&logo=producthunt&logoColor=white)](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social)
+[![Discord](https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/3pQK84u9Gk)
 [![Downloads](https://img.shields.io/github/downloads/Mahakam-Moonlight-Studio/Kertomus/total?style=flat-square&logo=github)](https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-e3ae43?style=flat-square)
 ![Electron](https://img.shields.io/badge/Electron-33-47848F?logo=electron&logoColor=white&style=flat-square)
@@ -332,6 +334,14 @@ open a public issue.
 - [Linux release key](docs/keys/README.md)
 - [Stress test notes](docs/STRESS_TEST.md)
 
+## Community
+
+<a href="https://discord.gg/3pQK84u9Gk"><img src="docs/discord.svg" alt="Discord" width="20" height="20" align="absmiddle"></a>
+Questions, beta feedback, feature ideas and works in progress live in the
+[**Kertomus Discord**](https://discord.gg/3pQK84u9Gk). For bugs, opening an
+[issue](https://github.com/Mahakam-Moonlight-Studio/Kertomus/issues) keeps the fix
+on record; for security reports, use [SECURITY.md](SECURITY.md).
+
 ## There is a seventh shelf
 
 It is not in the sidebar. It is not in the handbook. It is a short story, and it
@@ -351,6 +361,7 @@ back, you can buy the studio some time:
 - [SociaBuzz](https://sociabuzz.com/mahakam_moonlight_studio/tribe)
 - [Saweria](https://saweria.co/MahakamMoonStudio)
 
-Starring the repo, filing a clear bug report, telling another writer, and
-[following Kertomus on Product Hunt](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social)
-help just as much.
+Starring the repo, filing a clear bug report, telling another writer,
+[following Kertomus on Product Hunt](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social),
+and saying hello in the [Kertomus Discord](https://discord.gg/3pQK84u9Gk) help just
+as much.

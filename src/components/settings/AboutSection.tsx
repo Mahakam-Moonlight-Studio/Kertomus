@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PRODUCT_HUNT_URL, STUDIO_NAME } from '../../store';
+import { DISCORD_URL, PRODUCT_HUNT_URL, STUDIO_NAME } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 import type { AppInfo } from '../../types';
@@ -69,6 +69,9 @@ export function AboutSection() {
           <span>MIT</span>
         </div>
         <div className="about-actions" style={{ marginTop: 12 }}>
+          <button className="small" onClick={() => window.inkwell.openExternal(DISCORD_URL)}>
+            <Icon name="discord" size={13} /> Discord ↗
+          </button>
           <button className="small" onClick={() => window.inkwell.openExternal(PRODUCT_HUNT_URL)}>
             <Icon name="sparkle" size={13} /> Product Hunt ↗
           </button>

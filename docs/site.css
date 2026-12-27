@@ -163,6 +163,12 @@ h1, h2, h3 {
   border: 1px solid var(--line-strong);
 }
 .nav .nav-github:hover { border-color: var(--gold); color: var(--gold-2); }
+.nav .nav-discord { display: inline-flex; align-items: center; gap: 7px; }
+.nav .nav-discord img { display: block; width: 15px; height: 15px; flex: none; }
+@media (max-width: 1080px) {
+  .nav .nav-discord { padding-left: 10px; padding-right: 10px; }
+  .nav .nav-discord .nav-label { display: none; }
+}
 
 .lang-switch {
   display: flex;
@@ -1049,6 +1055,41 @@ h1, h2, h3 {
   font-size: 11px;
 }
 
+/* ---------- community band ---------- */
+
+.section.community-band { padding: 0 0 4px; }
+.community-band-inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px 26px;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid rgba(88, 101, 242, 0.4);
+  border-radius: 4px;
+  background:
+    radial-gradient(80% 140% at 0% 0%, rgba(88, 101, 242, 0.16), transparent 60%),
+    rgba(28, 23, 17, 0.72);
+}
+.community-badge {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border: 1px solid rgba(88, 101, 242, 0.5);
+  border-radius: 10px;
+  background: rgba(88, 101, 242, 0.14);
+}
+.community-badge img { display: block; width: 30px; height: 30px; filter: brightness(1.22); }
+.community-copy { flex: 1 1 320px; min-width: 0; }
+.community-copy .eyebrow { margin-bottom: 8px; }
+.community-copy h2 { max-width: 22ch; margin: 0 0 8px; font-size: clamp(26px, 3vw, 38px); line-height: 1.04; }
+.community-copy h2 em { color: var(--gold-2); font-style: italic; }
+.community-copy p { max-width: 56ch; margin: 0; color: var(--paper-2); font-size: 14px; line-height: 1.65; }
+.community-band .btn { flex: 0 0 auto; background: #5865F2; color: #fff; }
+.community-band .btn:hover { background: #4752c4; }
+.community-band .btn img { display: block; width: 18px; height: 18px; filter: brightness(0) invert(1); }
+
 /* ---------- support band ---------- */
 
 .support-band { padding-top: 20px; }
@@ -1084,6 +1125,9 @@ h1, h2, h3 {
 @media (max-width: 640px) {
   .support-actions { width: 100%; }
   .support-actions .btn { flex: 1 1 auto; }
+  .community-band .btn { width: 100%; }
+  .community-badge { width: 48px; height: 48px; flex-basis: 48px; }
+  .community-badge img { width: 26px; height: 26px; }
 }
 
 /* ---------- footer ---------- */
@@ -1112,6 +1156,8 @@ h1, h2, h3 {
 .footer ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .footer li a { color: var(--muted); font-size: 11px; text-decoration: none; }
 .footer li a:hover { color: var(--gold-2); text-decoration: underline; text-underline-offset: 3px; }
+.footer li a.footer-discord { display: inline-flex; align-items: center; gap: 6px; }
+.footer-discord img { display: block; width: 12px; height: 12px; flex: none; filter: brightness(1.18); }
 .footer-bottom {
   display: flex;
   align-items: flex-end;
@@ -1370,6 +1416,7 @@ h1, h2, h3 {
   .nav.open { display: flex; }
   .nav a { padding: 11px 12px; }
   .nav .nav-github { margin-left: 0; }
+  .nav .nav-discord .nav-label { display: inline; }
   .lang-switch { margin: 4px 0 0 8px; align-self: flex-start; }
   .menu-btn { display: block; }
   .announce .wrap { gap: 8px; font-size: 10px; }

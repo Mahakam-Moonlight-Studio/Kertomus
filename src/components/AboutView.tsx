@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppInfo } from '../types';
 import { useT } from '../i18nReact';
-import { DONATE_LINKS, GITHUB_URL, YOUTUBE_URL, LINKEDIN_URL, TWITTER_URL, PRODUCT_HUNT_URL, STUDIO_NAME } from '../store';
+import { DONATE_LINKS, DISCORD_URL, GITHUB_URL, YOUTUBE_URL, LINKEDIN_URL, TWITTER_URL, PRODUCT_HUNT_URL, STUDIO_NAME } from '../store';
 import { Icon, LogoMark } from './Icons';
 
 function FeatureRow({ icon, title, desc }: { icon: Parameters<typeof Icon>[0]['name']; title: string; desc: string }) {
@@ -33,6 +33,7 @@ export function AboutView() {
   }
 
   const socials: Array<{ icon: Parameters<typeof Icon>[0]['name']; label: string; handle: string; url: string }> = [
+    { icon: 'discord', label: 'Discord', handle: t('about.discordHandle'), url: DISCORD_URL },
     { icon: 'github', label: 'GitHub', handle: 'Mahakam-Moonlight-Studio', url: GITHUB_URL },
     { icon: 'youtube', label: 'YouTube', handle: '@MahakamMoonlightStudio', url: YOUTUBE_URL },
     { icon: 'linkedin', label: 'LinkedIn', handle: 'Muhammad Fauzan Raffa Al-Habsy', url: LINKEDIN_URL },

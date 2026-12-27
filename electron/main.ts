@@ -475,6 +475,7 @@ function buildMenu(): void {
         { label: 'Donate (SociaBuzz)', click: () => shell.openExternal(DONATE_URL) },
         { label: 'Donate (Saweria)', click: () => shell.openExternal(SAWERIA_URL) },
         { label: 'GitHub', click: () => shell.openExternal('https://github.com/Mahakam-Moonlight-Studio') },
+        { label: 'Discord', click: () => shell.openExternal('https://discord.gg/3pQK84u9Gk') },
         { label: 'YouTube', click: () => shell.openExternal('https://www.youtube.com/@MahakamMoonlightStudio') },
         { label: 'Plugin API Docs', click: () => send('ui:navigate', 'settings-plugins') }
       ]

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FEEDBACK_EMAIL, DONATE_LINKS, PRODUCT_HUNT_URL, useData, useUi } from '../../store';
+import { FEEDBACK_EMAIL, DONATE_LINKS, DISCORD_URL, PRODUCT_HUNT_URL, useData, useUi } from '../../store';
 import { useT } from '../../i18nReact';
 import { Icon } from '../Icons';
 
@@ -110,6 +110,9 @@ export function SupportSection() {
       </div>
 
       <div className="support-links">
+        <button className="link" onClick={() => window.inkwell.openExternal(DISCORD_URL)}>
+          <Icon name="discord" size={13} /> {t('support.discord')} ↗
+        </button>
         <button className="link" onClick={() => window.inkwell.openExternal(PRODUCT_HUNT_URL)}>
           <Icon name="sparkle" size={13} /> {t('support.productHunt')} ↗
         </button>

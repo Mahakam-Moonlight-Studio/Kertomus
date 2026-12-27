@@ -4,6 +4,9 @@ Thanks for wanting to work on this. Kertomus is a small, local-first Electron
 app: a React renderer, a main process that owns the database and every outbound
 request, and a narrow preload bridge between them.
 
+Questions, ideas and works in progress are welcome in the
+[Kertomus Discord](https://discord.gg/3pQK84u9Gk).
+
 This guide is written for someone who just cloned or forked the repo and does
 not want to break the parts that are load-bearing. Read the map before you move
 a file.

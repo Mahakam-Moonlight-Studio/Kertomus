@@ -15,6 +15,7 @@ export const DONATE_URL = 'https://sociabuzz.com/mahakam_moonlight_studio/tribe'
 export const SAWERIA_URL = 'https://saweria.co/MahakamMoonStudio';
 export const PAYPAL_URL = 'https://www.paypal.com/paypalme/mrfozan';
 export const PRODUCT_HUNT_URL = 'https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social';
+export const DISCORD_URL = 'https://discord.gg/3pQK84u9Gk';
 // Donation channels — shown everywhere support is mentioned (About, Settings,
 // welcome screen, sidebar, native Help menu) so users can pick their platform.
 export const DONATE_LINKS: { id: string; name: string; url: string }[] = [
