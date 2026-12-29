@@ -81,128 +81,194 @@ export function ModelsSection() {
   }
 
   return (
-    <div>
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="cpu" size={18} /> {t('settings.models')}</h1>
-      <div className="subtitle">{t('models.sub')}</div>
+    <div className="models-page desk-page">
+      <header className="desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="cpu" size={18} /></span>
+            <span>{t('settings.models')}</span>
+          </h1>
+          <p className="desk-sub">{t('models.sub')}</p>
+        </div>
+      </header>
 
-      <div className="card">
-        <div className="field" id="set-default-model">
-          <label>{t('models.default')}</label>
-          <ModelPicker
-            providers={providers}
-            value={currentRef?.model || null}
-            placeholder={t('models.auto')}
-            active={(provider, model) => selected === keyOf(provider.id, model)}
-            onPick={(model, provider) => setDefault(provider.id, model)}
-            autoLabel={t('models.auto')}
-            autoActive={!currentRef}
-            onAuto={() => {
-              const s = useSettings.getState();
-              s.set('defaultModelRef', null);
-              s.set('defaultModel', null);
-            }}
-            triggerClassName="model-picker-trigger settings-model-trigger"
-            ariaLabel={t('models.default')}
-            align="left"
-            width={420}
-          />
-          <div className="hint">{t('models.defaultHint')}</div>
-        </div>
-        <div className="models-smart" id="set-smart-defaults">
-          <div>
-            <b>{t('models.smartDefaults')}</b>
-            <div className="hint">{t('models.smartDefaultsHint')}</div>
+      <div className="models-config-grid">
+        <section className="desk-panel" id="set-default-model" aria-labelledby="models-default-title">
+          <div className="desk-panel-head">
+            <div className="desk-panel-heading">
+              <span className="desk-panel-icon" aria-hidden="true"><Icon name="target" size={15} /></span>
+              <div>
+                <h2 className="desk-panel-title" id="models-default-title">{t('models.default')}</h2>
+                <p className="desk-panel-hint">{t('models.defaultHint')}</p>
+              </div>
+            </div>
           </div>
-          <Switch
-            checked={settings.smartDefaults}
-            onChange={(v) => settings.set('smartDefaults', v)}
-            label={t('models.smartDefaults')}
-          />
-        </div>
+          <div className="desk-panel-body">
+            <ModelPicker
+              providers={providers}
+              value={currentRef?.model || null}
+              placeholder={t('models.auto')}
+              active={(provider, model) => selected === keyOf(provider.id, model)}
+              onPick={(model, provider) => setDefault(provider.id, model)}
+              autoLabel={t('models.auto')}
+              autoActive={!currentRef}
+              onAuto={() => {
+                const s = useSettings.getState();
+                s.set('defaultModelRef', null);
+                s.set('defaultModel', null);
+              }}
+              triggerClassName="model-picker-trigger settings-model-trigger"
+              ariaLabel={t('models.default')}
+              align="left"
+              width={420}
+            />
+          </div>
+        </section>
+
+        <section className="desk-panel models-smart-panel models-smart" id="set-smart-defaults" aria-labelledby="models-smart-title">
+          <div className="desk-panel-head">
+            <div className="desk-panel-heading">
+              <span className="desk-panel-icon" aria-hidden="true"><Icon name="sparkle" size={15} /></span>
+              <div>
+                <h2 className="desk-panel-title" id="models-smart-title">{t('models.smartDefaults')}</h2>
+                <p className="desk-panel-hint">{t('models.smartDefaultsHint')}</p>
+              </div>
+            </div>
+            <div className="desk-panel-actions">
+              <Switch
+                checked={settings.smartDefaults}
+                onChange={(v) => settings.set('smartDefaults', v)}
+                label={t('models.smartDefaults')}
+              />
+            </div>
+          </div>
+        </section>
       </div>
 
-      <div className="card" id="set-model-table">
-        {rows.length === 0 ? (
-          <div className="empty-state" style={{ minHeight: 160 }}>
-            <div>{t('models.none')}</div>
+      <section className="desk-panel models-catalog-panel" id="set-model-table" aria-labelledby="models-catalog-title">
+        <div className="desk-panel-head">
+          <div className="desk-panel-heading">
+            <span className="desk-panel-icon" aria-hidden="true"><Icon name="cpu" size={15} /></span>
+            <div>
+              <h2 className="desk-panel-title" id="models-catalog-title">
+                {t('models.catalog')} <span className="desk-count">{rows.length}</span>
+              </h2>
+              <p className="desk-panel-hint">{t('models.catalogHint')}</p>
+            </div>
           </div>
-        ) : (
-          <table className="model-table">
-            <thead>
-              <tr>
-                <th>{t('chat.model')}</th>
-                <th>{t('caps.rowContext')}</th>
-                <th>{t('caps.rowMaxOut')}</th>
-                <th>{t('caps.rowReasoning')}</th>
-                <th>{t('caps.rowCache')}</th>
-                <th aria-label={t('models.actions')} />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ provider, model }) => {
-                const key = keyOf(provider.id, model);
-                const profile = resolveModelProfile({
-                  model,
-                  kind: provider.kind || 'auto',
-                  baseUrl: provider.baseUrl,
-                  local: provider.local,
-                  record: settings.modelCaps[key],
-                  override: settings.modelOverrides[key],
-                  defaultMaxTokens: settings.maxTokens,
-                });
-                const isDefault = selected === key;
-                const cacheLabel =
-                  profile.cache.mode === 'auto' ? t('caps.modeAuto')
-                    : profile.cache.mode === 'explicit' ? t('caps.modeExplicit')
-                      : profile.cache.mode === 'none' ? t('caps.modeNone')
-                        : t('caps.modeUnknown');
-                return (
-                  <tr key={key} className={isDefault ? 'is-default' : ''}>
-                    <td className="mm">
-                      <span className={`mm-tier t-${modelTier(profile).toLowerCase()}`} title={t('models.sub')}>
-                        {modelTier(profile)}
-                      </span>
-                      <code>{model}</code>
-                      <small>{provider.name}</small>
-                    </td>
-                    <td className="mono">{profile.contextTokens ? `~${fmt(profile.contextTokens)}` : '—'}</td>
-                    <td className="mono">
-                      {fmt(profile.maxOutputTokens)}
-                      {profile.maxOutputFromDefault && <small className="dim"> {t('caps.fromDefault')}</small>}
-                    </td>
-                    <td>
-                      <span className={`reason-dot ${profile.thinking}`} title={t('caps.rowReasoning')}>
-                        {profile.thinking === 'yes' ? '✓' : profile.thinking === 'no' ? '✕' : '?'}
-                      </span>
-                    </td>
-                    <td className="dim">{cacheLabel}</td>
-                    <td className="acts">
-                      {!isDefault && (
-                        <button className="small ghost" onClick={() => setDefault(provider.id, model)}>
-                          {t('models.setDefault')}
-                        </button>
-                      )}
-                      <button
-                        className="small"
-                        onClick={() => verify(provider, model)}
-                        disabled={busy === key}
-                        title={t('caps.verify')}
-                        aria-label={t('caps.verify')}
-                      >
-                        <Icon name="bolt" size={12} /> {busy === key ? '…' : t('caps.verify')}
-                      </button>
-                      <button className="small" onClick={() => setEditing({ provider, model })} title={t('models.edit')} aria-label={t('models.edit')}>
-                        <Icon name="pencil" size={12} />
-                      </button>
-                      {errors[key] && <span className="key-result bad" title={errors[key]}><Icon name="x" size={12} /></span>}
-                    </td>
+        </div>
+        <div className="desk-panel-body models-table-body">
+          {rows.length === 0 ? (
+            <div className="desk-empty">
+              <span className="desk-empty-icon" aria-hidden="true"><Icon name="cpu" size={18} /></span>
+              <div className="desk-empty-copy"><span>{t('models.none')}</span></div>
+            </div>
+          ) : (
+            <div className="model-table-wrap">
+              <table className="model-table">
+                <colgroup>
+                  <col style={{ width: '32%' }} />
+                  <col style={{ width: '10%' }} />
+                  <col style={{ width: '11%' }} />
+                  <col style={{ width: '9%' }} />
+                  <col style={{ width: '13%' }} />
+                  <col style={{ width: '25%' }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('chat.model')}</th>
+                    <th scope="col">{t('caps.rowContext')}</th>
+                    <th scope="col">{t('caps.rowMaxOut')}</th>
+                    <th scope="col">{t('caps.rowReasoning')}</th>
+                    <th scope="col">{t('caps.rowCache')}</th>
+                    <th scope="col" aria-label={t('models.actions')} />
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </div>
+                </thead>
+                <tbody>
+                  {rows.map(({ provider, model }) => {
+                    const key = keyOf(provider.id, model);
+                    const profile = resolveModelProfile({
+                      model,
+                      kind: provider.kind || 'auto',
+                      baseUrl: provider.baseUrl,
+                      local: provider.local,
+                      record: settings.modelCaps[key],
+                      override: settings.modelOverrides[key],
+                      defaultMaxTokens: settings.maxTokens,
+                    });
+                    const tier = modelTier(profile);
+                    const isDefault = selected === key;
+                    const cacheLabel =
+                      profile.cache.mode === 'auto' ? t('caps.modeAuto')
+                        : profile.cache.mode === 'explicit' ? t('caps.modeExplicit')
+                          : profile.cache.mode === 'none' ? t('caps.modeNone')
+                            : t('caps.modeUnknown');
+                    return (
+                      <tr key={key} className={isDefault ? 'is-default' : ''}>
+                        <td className="mm" data-label={t('chat.model')}>
+                          <div className="mm-model">
+                            <span className={`mm-tier t-${tier.toLowerCase()}`} title={t('models.sub')}>
+                              {tier}
+                            </span>
+                            <code title={model}>{model}</code>
+                          </div>
+                          <small title={provider.name}>{provider.name}</small>
+                          {errors[key] && (
+                            <span className="mm-error" title={errors[key]}>
+                              <Icon name="x" size={11} /> {errors[key]}
+                            </span>
+                          )}
+                        </td>
+                        <td className="mono" data-label={t('caps.rowContext')}>
+                          {profile.contextTokens ? `~${fmt(profile.contextTokens)}` : '—'}
+                        </td>
+                        <td className="mono" data-label={t('caps.rowMaxOut')}>
+                          {fmt(profile.maxOutputTokens)}
+                          {profile.maxOutputFromDefault && <small className="dim"> {t('caps.fromDefault')}</small>}
+                        </td>
+                        <td data-label={t('caps.rowReasoning')}>
+                          <span className={`reason-dot ${profile.thinking}`} title={t('caps.rowReasoning')}>
+                            {profile.thinking === 'yes' ? '✓' : profile.thinking === 'no' ? '✕' : '?'}
+                          </span>
+                        </td>
+                        <td className="dim" data-label={t('caps.rowCache')}>{cacheLabel}</td>
+                        <td className="acts" data-label={t('models.actions')}>
+                          <div className="mm-actions">
+                            {!isDefault && (
+                              <button type="button" className="small ghost" onClick={() => setDefault(provider.id, model)}>
+                                {t('models.setDefault')}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="small"
+                              onClick={() => verify(provider, model)}
+                              disabled={busy === key}
+                              title={t('caps.verify')}
+                              aria-label={t('caps.verify')}
+                            >
+                              <Icon name="bolt" size={12} /> {busy === key ? '…' : t('caps.verify')}
+                            </button>
+                            <button
+                              type="button"
+                              className="small ghost"
+                              onClick={() => setEditing({ provider, model })}
+                              title={t('models.edit')}
+                              aria-label={t('models.edit')}
+                            >
+                              <Icon name="pencil" size={12} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
 
       {editing && (
         <ModelSettingsModal

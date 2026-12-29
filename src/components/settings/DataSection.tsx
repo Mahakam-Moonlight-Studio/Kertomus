@@ -168,213 +168,323 @@ export function DataSection({ appInfo }: { appInfo: AppInfo | null }) {
       ui.toast(e?.message || String(e), 'error');
     }
   }
+
   return (
-    <div>
-      <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="folder" size={18} /> {t('settings.data')}</h1>
-      <div className="subtitle">{t('data.sub')}</div>
-      <div className="card" id="set-libraries">
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <Icon name="folder" size={15} /> {t('library.title')}
-        </h3>
-        <div className="subtitle" style={{ marginBottom: 8 }}>{t('library.sub')}</div>
-        <div className="library-list">
-          {!libraries && <div className="hint">{t('library.loading')}</div>}
-          {libraries?.entries.map((entry) => (
-            <div key={entry.name} className={`library-row ${entry.active ? 'active' : ''}`}>
-              <div className="library-main">
-                <div className="library-name" title={entry.name}>{entry.name}</div>
-                <div className="library-meta">
-                  {entry.status === 'unreadable'
-                    ? t('library.unreadableHint')
-                    : `${formatBytes(entry.bytes)} · schema ${entry.schema ?? '?'}`}
-                </div>
-              </div>
-              <div className="library-badges">
-                {entry.active && <span className="library-badge current">{t('library.active')}</span>}
-                <span className={`library-badge ${entry.status}`}>{libraryLabel(entry)}</span>
-                {!entry.active && entry.status !== 'newer' && entry.status !== 'unreadable' && (
-                  <button
-                    className="small"
-                    disabled={!!libraryBusy}
-                    onClick={() => void useLibrary(entry)}
-                  >{libraryBusy === entry.name ? t('library.restarting') : t('library.use')}</button>
-                )}
-              </div>
-            </div>
-          ))}
+    <div className="data-page desk-page">
+      <header className="desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="folderOpen" size={18} /></span>
+            <span>{t('settings.data')}</span>
+          </h1>
+          <p className="desk-sub">{t('data.sub')}</p>
         </div>
-        <div className="library-actions">
-          <button className="small" disabled={!!libraryBusy} onClick={() => void createLibrary()}>
-            <Icon name="plus" size={13} /> {t('library.create')}
-          </button>
-          <button className="small" disabled={!!libraryBusy} onClick={() => void importLibrary()}>
-            <Icon name="download" size={13} /> {t('library.import')}
-          </button>
-          <button className="small" id="set-library-export" disabled={!!libraryBusy} onClick={() => void exportLibrary()}>
-            <Icon name="upload" size={13} /> {libraryBusy === 'export' ? t('library.exporting') : t('library.export')}
-          </button>
-          <button className="small ghost" onClick={() => void window.inkwell.revealDataFolder()}>{t('library.reveal')}</button>
-          <button className="small ghost" onClick={() => void refreshLibraries()} disabled={!!libraryBusy}>
+        <div className="desk-actions">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => { void refreshStats(); void refreshLibraries(); void refreshSnapshots(); }}
+          >
             <Icon name="refresh" size={13} /> {t('data.refresh')}
           </button>
         </div>
-        <div className="hint" style={{ marginTop: 8 }}>{t('library.exportHint')}</div>
-        <div className="hint" style={{ marginTop: 4 }}>{t('library.universal')}</div>
-        {libraries && (
-          <div className="hint" style={{ marginTop: 4 }}>
-            {t('library.folder')}: <code>{libraries.dir}</code>
+      </header>
+
+      <div className="desk-stats data-stats">
+        <div className="style-stat">
+          <span className="style-stat-k">{t('data.storage')}</span>
+          <span className="style-stat-v">{stats ? formatBytes(stats.bytes) : '…'}</span>
+        </div>
+        <div className="style-stat">
+          <span className="style-stat-k">{t('data.msgUnit')}</span>
+          <span className="style-stat-v">{stats ? stats.messages.toLocaleString() : '…'}</span>
+        </div>
+        <div className="style-stat">
+          <span className="style-stat-k">{t('data.stats.snapshots')}</span>
+          <span className="style-stat-v">{snapshots ? snapshots.entries.length : '…'}</span>
+        </div>
+      </div>
+
+      <section className="desk-panel" id="set-libraries" aria-labelledby="data-libraries-title">
+        <div className="desk-panel-head">
+          <div className="desk-panel-heading">
+            <span className="desk-panel-icon" aria-hidden="true"><Icon name="folder" size={15} /></span>
+            <div>
+              <h2 className="desk-panel-title" id="data-libraries-title">
+                {t('library.title')} <span className="desk-count">{libraries?.entries.length ?? 0}</span>
+              </h2>
+              <p className="desk-panel-hint">{t('library.sub')}</p>
+            </div>
           </div>
-        )}
-      </div>
-
-      <div className="card" id="set-snapshots">
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <Icon name="clock" size={15} /> {t('snapshot.title')}
-        </h3>
-        <div className="subtitle" style={{ marginBottom: 8 }}>
-          {t('snapshot.sub').replace('{max}', String(snapshots?.max ?? 12))}
         </div>
-        <div className="snapshot-list">
-          {!snapshots && <div className="hint">{t('snapshot.loading')}</div>}
-          {snapshots && snapshots.entries.length === 0 && (
-            <div className="snapshot-empty">{t('snapshot.empty')}</div>
-          )}
-          {snapshots?.entries.map((entry) => (
-            <div key={entry.name} className="snapshot-row">
-              <div className="snapshot-icon"><Icon name="clock" size={14} /></div>
-              <div className="snapshot-main">
-                <div className="snapshot-name">{snapshotReason(entry.reason)}</div>
-                <div className="snapshot-meta">
-                  {snapshotDate(entry.savedAt)} · {formatBytes(entry.bytes)} · schema {entry.schema ?? '?'}{' '}
-                  {entry.status === 'legacy' && (
-                    <span className="snapshot-tag">{t('snapshot.migrates')}</span>
-                  )}
-                  {entry.status === 'unreadable' && (
-                    <span className="snapshot-tag danger">{t('library.unreadable')}</span>
+        <div className="desk-panel-body">
+          <div className="library-list">
+            {!libraries && <div className="hint">{t('library.loading')}</div>}
+            {libraries?.entries.map((entry) => (
+              <div key={entry.name} className={`library-row ${entry.active ? 'active' : ''}`}>
+                <div className="library-main">
+                  <div className="library-name" title={entry.name}>{entry.name}</div>
+                  <div className="library-meta">
+                    {entry.status === 'unreadable'
+                      ? t('library.unreadableHint')
+                      : `${formatBytes(entry.bytes)} · schema ${entry.schema ?? '?'}`}
+                  </div>
+                </div>
+                <div className="library-badges">
+                  {entry.active && <span className="library-badge current">{t('library.active')}</span>}
+                  <span className={`library-badge ${entry.status}`}>{libraryLabel(entry)}</span>
+                  {!entry.active && entry.status !== 'newer' && entry.status !== 'unreadable' && (
+                    <button
+                      type="button"
+                      className="small"
+                      disabled={!!libraryBusy}
+                      onClick={() => void useLibrary(entry)}
+                    >{libraryBusy === entry.name ? t('library.restarting') : t('library.use')}</button>
                   )}
                 </div>
               </div>
-              <button
-                className="small"
-                disabled={!!snapshotBusy || !!libraryBusy || entry.status === 'unreadable' || entry.status === 'newer'}
-                onClick={() => void restoreSnapshot(entry)}
-              >
-                {snapshotBusy === entry.name ? t('snapshot.restoring') : t('snapshot.restore')}
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="library-actions">
-          <button className="small" disabled={!!snapshotBusy || !!libraryBusy} onClick={() => void createSnapshot()}>
-            <Icon name="plus" size={13} /> {snapshotBusy === 'create' ? t('snapshot.creating') : t('snapshot.create')}
-          </button>
-          <button className="small ghost" disabled={!!snapshotBusy} onClick={() => void refreshSnapshots()}>
-            <Icon name="refresh" size={13} /> {t('data.refresh')}
-          </button>
-        </div>
-        <div className="hint" style={{ marginTop: 8 }}>{t('snapshot.hint')}</div>
-        {snapshots && <div className="hint" style={{ marginTop: 4 }}>{t('snapshot.for').replace('{name}', snapshots.active)}</div>}
-      </div>
-
-      <div className="card">
-        <label>{t('data.storage')}</label>
-        <div className="db-stats" id="set-data-chatfiles">
-          <div className="db-size">{stats ? formatBytes(stats.bytes) : '…'}</div>
-          {stats && (
-            <div className="hint">
-              {t('data.counts')
-                .replace('{messages}', stats.messages.toLocaleString())
-                .replace('{chats}', stats.chats.toLocaleString())
-                .replace('{chapters}', stats.chapters.toLocaleString())
-                .replace('{story}', stats.story.toLocaleString())}
-              {stats.storyFiles > 0 ? <> · {t('data.files').replace('{n}', String(stats.storyFiles))}</> : null}
-              {stats.chatFiles > 0 ? <> · {t('data.chatFiles').replace('{n}', String(stats.chatFiles)).replace('{size}', formatBytes(stats.chatFileBytes))}</> : null}
-            </div>
-          )}
-          <div className="row" style={{ gap: 8, marginTop: 8 }}>
-            <button className="small ghost" onClick={refreshStats}><Icon name="refresh" size={13} /> {t('data.refresh')}</button>
-            <button className="small" id="set-data-compact" disabled={compacting} onClick={async () => {
-              setCompacting(true);
-              try {
-                await dbCall('compactDb');
-                await refreshStats();
-                ui.toast(t('data.compacted'), 'ok');
-              } catch (e: any) {
-                ui.toast(e?.message || 'Compaction failed', 'error');
-              } finally { setCompacting(false); }
-            }}>
-              <Icon name="bolt" size={13} /> {compacting ? t('data.compacting') : t('data.compact')}
+            ))}
+          </div>
+          <div className="library-actions">
+            <button type="button" className="small" disabled={!!libraryBusy} onClick={() => void createLibrary()}>
+              <Icon name="plus" size={13} /> {t('library.create')}
             </button>
-            {stats && stats.chatFiles > 0 && (
-              <button className="small danger" disabled={clearingFiles} onClick={async () => {
-                if (!(await confirmDialog({
-                  title: t('data.clearChatFilesConfirm'), danger: true,
-                  confirmLabel: t('confirm.delete'), cancelLabel: t('confirm.cancel')
-                }))) return;
-                setClearingFiles(true);
-                try {
-                  const res = await dbCall<{ removed: number }>('clearChatFiles');
-                  await refreshStats();
-                  ui.toast(t('data.chatFilesCleared').replace('{n}', String(res?.removed ?? 0)), 'ok');
-                } catch (e: any) {
-                  ui.toast(e?.message || 'Clear failed', 'error');
-                } finally { setClearingFiles(false); }
-              }}>
-                <Icon name="trash" size={13} /> {t('data.clearChatFiles')}
-              </button>
+            <button type="button" className="small" disabled={!!libraryBusy} onClick={() => void importLibrary()}>
+              <Icon name="download" size={13} /> {t('library.import')}
+            </button>
+            <button type="button" className="small primary" id="set-library-export" disabled={!!libraryBusy} onClick={() => void exportLibrary()}>
+              <Icon name="upload" size={13} /> {libraryBusy === 'export' ? t('library.exporting') : t('library.export')}
+            </button>
+            <button type="button" className="small ghost" onClick={() => void window.inkwell.revealDataFolder()}>{t('library.reveal')}</button>
+            <button type="button" className="small ghost" onClick={() => void refreshLibraries()} disabled={!!libraryBusy}>
+              <Icon name="refresh" size={13} /> {t('data.refresh')}
+            </button>
+          </div>
+          <div className="data-notes">
+            <p className="hint">{t('library.exportHint')}</p>
+            <p className="hint">{t('library.universal')}</p>
+            {libraries && (
+              <p className="hint data-folder-line">
+                {t('library.folder')}: <code>{libraries.dir}</code>
+              </p>
             )}
           </div>
-          <div className="hint">{t('data.compactHint')}</div>
-          {stats && stats.chatFiles > 0 ? <div className="hint">{t('data.clearChatFilesHint')}</div> : null}
         </div>
-        <hr />
-        <div id="set-data-path">
-          <label>{t('data.location')}</label>
-          <code>{appInfo?.dataPath || '…'}</code>
-          {appInfo?.dbPath && <div className="hint" style={{ marginTop: 5 }}>{t('library.activeFile')}: <code>{appInfo.dbPath}</code></div>}
-        </div>
-        <div className={`enc-badge ${appInfo?.encryption ? 'on' : 'off'}`}>
-          <span className="enc-dot" />
-          <div className="enc-text">
-            <b>{t('data.encTitle')}</b>
-            <span>{appInfo?.encryption ? t('data.encOn') : t('data.encOff')}</span>
-            {!appInfo?.encryption && <span className="hint">{t('data.encHint')}</span>}
+      </section>
+
+      <section className="desk-panel" id="set-snapshots" aria-labelledby="data-snapshots-title">
+        <div className="desk-panel-head">
+          <div className="desk-panel-heading">
+            <span className="desk-panel-icon" aria-hidden="true"><Icon name="clock" size={15} /></span>
+            <div>
+              <h2 className="desk-panel-title" id="data-snapshots-title">
+                {t('snapshot.title')} <span className="desk-count">{snapshots?.entries.length ?? 0}</span>
+              </h2>
+              <p className="desk-panel-hint">
+                {t('snapshot.sub').replace('{max}', String(snapshots?.max ?? 12))}
+              </p>
+            </div>
           </div>
         </div>
-        <hr />
-        <button className="danger" id="set-data-reset" onClick={async () => {
-          if (!(await confirmDialog({ title: t('data.resetConfirm'), danger: true, confirmLabel: t('confirm.delete'), cancelLabel: t('confirm.cancel') }))) return;
-          try {
-            await dbCall('resetAll');
-            await useData.getState().load();
-            await useSettings.getState().load(); // in-memory settings must match wiped DB
-            await refreshSnapshots(); // the automatic before-reset copy is now listed
-            ui.toast(t('data.resetDone'), 'ok');
-          } catch (e: any) {
-            ui.toast(e?.message || 'Reset failed', 'error');
-          }
-        }}>{t('data.reset')}</button>
-        {/* Say exactly what a reset destroys before the confirm dialog appears. */}
-        <div className="reset-note">
-          <div className="rn-title"><Icon name="bolt" size={13} /> {t('data.resetIncludes')}</div>
-          <div className="rn-body">
-            {stats
-              ? `${stats.messages.toLocaleString()} ${t('data.msgUnit')} · ${stats.chats.toLocaleString()} ${t('data.chatUnit')} · ${stats.chapters.toLocaleString()} ${t('data.chapterUnit')} · ${stats.story.toLocaleString()} ${t('data.entryUnit')}`
-              : t('data.resetHint')}
+        <div className="desk-panel-body">
+          <div className="snapshot-list">
+            {!snapshots && <div className="hint">{t('snapshot.loading')}</div>}
+            {snapshots && snapshots.entries.length === 0 && (
+              <div className="snapshot-empty">{t('snapshot.empty')}</div>
+            )}
+            {snapshots?.entries.map((entry) => (
+              <div key={entry.name} className="snapshot-row">
+                <div className="snapshot-icon" aria-hidden="true"><Icon name="clock" size={14} /></div>
+                <div className="snapshot-main">
+                  <div className="snapshot-name">{snapshotReason(entry.reason)}</div>
+                  <div className="snapshot-meta">
+                    {snapshotDate(entry.savedAt)} · {formatBytes(entry.bytes)} · schema {entry.schema ?? '?'}{' '}
+                    {entry.status === 'legacy' && (
+                      <span className="snapshot-tag">{t('snapshot.migrates')}</span>
+                    )}
+                    {entry.status === 'unreadable' && (
+                      <span className="snapshot-tag danger">{t('library.unreadable')}</span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="small"
+                  disabled={!!snapshotBusy || !!libraryBusy || entry.status === 'unreadable' || entry.status === 'newer'}
+                  onClick={() => void restoreSnapshot(entry)}
+                >
+                  {snapshotBusy === entry.name ? t('snapshot.restoring') : t('snapshot.restore')}
+                </button>
+              </div>
+            ))}
           </div>
-        </div>
-      </div>
-      <div className="card">
-        <h3 style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 0 }}>
-          <Icon name="heart" size={15} /> {t('about.donate')}
-        </h3>
-        <div className="hint" style={{ marginBottom: 10 }}>{t('support.donateHint')}</div>
-        <div className="about-actions">
-          {DONATE_LINKS.map((d, i) => (
-            <button key={d.id} className={i === 0 ? 'primary' : ''} onClick={() => window.inkwell.openExternal(d.url)}>
-              <Icon name={d.id === 'saweria' ? 'heart' : 'donate'} size={14} /> {d.name}
+          <div className="library-actions">
+            <button type="button" className="small" disabled={!!snapshotBusy || !!libraryBusy} onClick={() => void createSnapshot()}>
+              <Icon name="plus" size={13} /> {snapshotBusy === 'create' ? t('snapshot.creating') : t('snapshot.create')}
             </button>
-          ))}
+            <button type="button" className="small ghost" disabled={!!snapshotBusy} onClick={() => void refreshSnapshots()}>
+              <Icon name="refresh" size={13} /> {t('data.refresh')}
+            </button>
+          </div>
+          <div className="data-notes">
+            <p className="hint">{t('snapshot.hint')}</p>
+            {snapshots && (
+              <p className="hint">{t('snapshot.for').replace('{name}', snapshots.active)}</p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="data-bottom-grid">
+        <section className="desk-panel data-storage-panel" aria-labelledby="data-storage-title">
+          <div className="desk-panel-head">
+            <div className="desk-panel-heading">
+              <span className="desk-panel-icon" aria-hidden="true"><Icon name="server" size={15} /></span>
+              <div>
+                <h2 className="desk-panel-title" id="data-storage-title">{t('data.storage')}</h2>
+              </div>
+            </div>
+          </div>
+          <div className="desk-panel-body">
+            <div className="db-stats" id="set-data-chatfiles">
+              <div className="data-size-row">
+                <div className="db-size">{stats ? formatBytes(stats.bytes) : '…'}</div>
+                {stats && (
+                  <div className="hint data-counts">
+                    {t('data.counts')
+                      .replace('{messages}', stats.messages.toLocaleString())
+                      .replace('{chats}', stats.chats.toLocaleString())
+                      .replace('{chapters}', stats.chapters.toLocaleString())
+                      .replace('{story}', stats.story.toLocaleString())}
+                    {stats.storyFiles > 0 ? <> · {t('data.files').replace('{n}', String(stats.storyFiles))}</> : null}
+                    {stats.chatFiles > 0 ? <> · {t('data.chatFiles').replace('{n}', String(stats.chatFiles)).replace('{size}', formatBytes(stats.chatFileBytes))}</> : null}
+                  </div>
+                )}
+              </div>
+              <div className="data-actions">
+                <button type="button" className="small ghost" onClick={refreshStats}>
+                  <Icon name="refresh" size={13} /> {t('data.refresh')}
+                </button>
+                <button type="button" className="small" id="set-data-compact" disabled={compacting} onClick={async () => {
+                  setCompacting(true);
+                  try {
+                    await dbCall('compactDb');
+                    await refreshStats();
+                    ui.toast(t('data.compacted'), 'ok');
+                  } catch (e: any) {
+                    ui.toast(e?.message || 'Compaction failed', 'error');
+                  } finally { setCompacting(false); }
+                }}>
+                  <Icon name="bolt" size={13} /> {compacting ? t('data.compacting') : t('data.compact')}
+                </button>
+                {stats && stats.chatFiles > 0 && (
+                  <button type="button" className="small danger" disabled={clearingFiles} onClick={async () => {
+                    if (!(await confirmDialog({
+                      title: t('data.clearChatFilesConfirm'), danger: true,
+                      confirmLabel: t('confirm.delete'), cancelLabel: t('confirm.cancel')
+                    }))) return;
+                    setClearingFiles(true);
+                    try {
+                      const res = await dbCall<{ removed: number }>('clearChatFiles');
+                      await refreshStats();
+                      ui.toast(t('data.chatFilesCleared').replace('{n}', String(res?.removed ?? 0)), 'ok');
+                    } catch (e: any) {
+                      ui.toast(e?.message || 'Clear failed', 'error');
+                    } finally { setClearingFiles(false); }
+                  }}>
+                    <Icon name="trash" size={13} /> {t('data.clearChatFiles')}
+                  </button>
+                )}
+              </div>
+              <p className="hint">{t('data.compactHint')}</p>
+              {stats && stats.chatFiles > 0 ? <p className="hint">{t('data.clearChatFilesHint')}</p> : null}
+            </div>
+
+            <div className="desk-divider" />
+
+            <div className="data-path-block" id="set-data-path">
+              <span className="desk-field-label">{t('data.location')}</span>
+              <code className="data-path-code">{appInfo?.dataPath || '…'}</code>
+              {appInfo?.dbPath && (
+                <div className="hint">
+                  {t('library.activeFile')}: <code>{appInfo.dbPath}</code>
+                </div>
+              )}
+            </div>
+
+            <div className={`enc-badge ${appInfo?.encryption ? 'on' : 'off'}`}>
+              <span className="enc-dot" />
+              <div className="enc-text">
+                <b>{t('data.encTitle')}</b>
+                <span>{appInfo?.encryption ? t('data.encOn') : t('data.encOff')}</span>
+                {!appInfo?.encryption && <span className="hint">{t('data.encHint')}</span>}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="data-side">
+          <section className="desk-panel data-danger-panel" aria-labelledby="data-danger-title">
+            <div className="desk-panel-head">
+              <div className="desk-panel-heading">
+                <span className="desk-panel-icon" aria-hidden="true"><Icon name="bolt" size={15} /></span>
+                <div>
+                  <h2 className="desk-panel-title" id="data-danger-title">{t('data.danger')}</h2>
+                </div>
+              </div>
+            </div>
+            <div className="desk-panel-body">
+              <button type="button" className="danger data-reset-btn" id="set-data-reset" onClick={async () => {
+                if (!(await confirmDialog({ title: t('data.resetConfirm'), danger: true, confirmLabel: t('confirm.delete'), cancelLabel: t('confirm.cancel') }))) return;
+                try {
+                  await dbCall('resetAll');
+                  await useData.getState().load();
+                  await useSettings.getState().load(); // in-memory settings must match wiped DB
+                  await refreshSnapshots(); // the automatic before-reset copy is now listed
+                  ui.toast(t('data.resetDone'), 'ok');
+                } catch (e: any) {
+                  ui.toast(e?.message || 'Reset failed', 'error');
+                }
+              }}>
+                <Icon name="trash" size={14} /> {t('data.reset')}
+              </button>
+              {/* Say exactly what a reset destroys before the confirm dialog appears. */}
+              <div className="reset-note">
+                <div className="rn-title"><Icon name="bolt" size={13} /> {t('data.resetIncludes')}</div>
+                <div className="rn-body">
+                  {stats
+                    ? `${stats.messages.toLocaleString()} ${t('data.msgUnit')} · ${stats.chats.toLocaleString()} ${t('data.chatUnit')} · ${stats.chapters.toLocaleString()} ${t('data.chapterUnit')} · ${stats.story.toLocaleString()} ${t('data.entryUnit')}`
+                    : t('data.resetHint')}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="desk-panel data-support-panel" aria-labelledby="data-support-title">
+            <div className="desk-panel-head">
+              <div className="desk-panel-heading">
+                <span className="desk-panel-icon" aria-hidden="true"><Icon name="heart" size={15} /></span>
+                <div>
+                  <h2 className="desk-panel-title" id="data-support-title">{t('about.donate')}</h2>
+                </div>
+              </div>
+            </div>
+            <div className="desk-panel-body">
+              <p className="hint support-hint">{t('support.donateHint')}</p>
+              <div className="about-actions">
+                {DONATE_LINKS.map((d, i) => (
+                  <button
+                    type="button"
+                    key={d.id}
+                    className={i === 0 ? 'primary' : ''}
+                    onClick={() => window.inkwell.openExternal(d.url)}
+                  >
+                    <Icon name={d.id === 'saweria' ? 'heart' : 'donate'} size={14} /> {d.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>

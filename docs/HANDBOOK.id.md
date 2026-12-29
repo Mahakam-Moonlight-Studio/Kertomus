@@ -356,7 +356,8 @@ Pengaturan dikelompokkan berdasarkan tujuanmu, bukan model data:
 
 - **AI** — provider, model, perilaku.
 - **Chat** — gaya, skill, agent.md.
-- **Tampilan** — tema (ikut sistem secara bawaan), aksen, ukuran font, bahasa.
+- **Tampilan** — tema (ikut sistem secara bawaan), aksen, font antarmuka, ukuran font bacaan, dan gerak.
+- **Umum** — bahasa, skala UI, kepadatan, radius sudut, dan ringkasan studio.
 - **Data** — library, snapshot Time Machine, memori, penggunaan, backup, dan reset.
 - **Ekstensi** — plugin, automasi, MCP *(mode lanjutan)*.
 - **Tentang** — versi, lokasi data, vault kredensial, panduan.
@@ -365,10 +366,13 @@ Pengaturan dikelompokkan berdasarkan tujuanmu, bukan model data:
 Kotak pencarian di atas nav menemukan kontrol, bukan hanya bagian: ketik `cache` untuk mendarat di baris cache pada halaman model. `↑`/`↓` berpindah, `Enter` melompat dan memfokuskan kontrol, `Esc` membersihkan.
 
 ## Bahasa
-Tampilan → Bahasa mengganti antarmuka antara English (US), English (UK), English 1700-an, Bahasa Indonesia, Español, हिन्दी, 日本語, dan Bahasa Bajak Laut. English (UK) memakai ejaan Britania. Semua bahasa sudah keluar dari beta: studio proyek, rel menulis, dan pembacaan Kitab Cerita ikut diterjemahkan, dan label lanjutan yang belum diterjemahkan jatuh ke bahasa Inggris tanpa lencana. Bajak Laut dan English 1700-an adalah gaya bicara, jadi dokumen dan EPUB yang diekspor tetap bertag bahasa Inggris.
+Umum → Bahasa mengganti antarmuka antara English (US), English (UK), English 1700-an, Bahasa Indonesia, Español, हिन्दी, 日本語, dan Bahasa Bajak Laut. English (UK) memakai ejaan Britania. Semua bahasa sudah keluar dari beta: studio proyek, rel menulis, dan pembacaan Kitab Cerita ikut diterjemahkan, dan label lanjutan yang belum diterjemahkan jatuh ke bahasa Inggris tanpa lencana. Bajak Laut dan English 1700-an adalah gaya bicara, jadi dokumen dan EPUB yang diekspor tetap bertag bahasa Inggris.
 
 ## Sederhana vs lanjutan
 Mode sederhana menyembunyikan parameter model lanjutan dan grup Ekstensi. Tidak ada yang dihapus — *Tampilkan pengaturan lanjutan*, juga di palette, mengembalikan semuanya, dan pilihannya diingat.
+
+## Skala dan tampilan
+*Skala UI* di Settings → general memperbesar seluruh antarmuka dan baru berlaku saat slider dilepas, jadi menarik ke skala lebih kecil tetap mulus. *Tema*, *Font antarmuka*, *Warna aksen*, *Ukuran font chat*, dan *Gerak* di Settings → Appearance langsung berlaku dan disimpan lokal.
 
 ## Time Machine
 Settings → Data menyimpan maksimal 12 snapshot utuh per library. Snapshot dibuat sebelum upgrade skema, impor, reset, atau restore, ditambah salinan harian dan *Snapshot sekarang*. Saat memulihkan, aplikasi bertanya dulu, menyimpan kondisi sekarang sebagai snapshot lain, lalu restart ke salinan yang dipilih. Snapshot terpisah per library, jadi memulihkan satu library tidak menyentuh library lain.
