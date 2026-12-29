@@ -72,6 +72,12 @@ The header shows the model, the token meter and the project chip. Each chat keep
 - session goal — a pinned instruction injected into every prompt,
 - per-chat skill opt-outs.
 
+## Tool calling
+Chat and Agent each start with tool calling **off** and keep separate switches. In **Settings → Chat Behavior** you choose the default categories for new sessions — planning notes, story bible, chapters, projects, memory, modes and skills, Web, and MCP — and each chat's **Tools** menu can override that list or return to the desk defaults. The menu shows how many categories are on and which ones; Settings has a Reset defaults button for each desk. Only the enabled categories reach the model, and the main process refuses calls from disabled ones. **Web** research is itself a category, so turning it on also opts that desk into tool calling.
+
+## Modes
+Modes are optional and start **off**. Open the mode menu in the composer to choose Plan or Brainstorm in Chat, or Plan, Brainstorm, Write or Edit in Agent. A reply written in a mode gets a coloured divider in the transcript; a plain reply has none. Chat leaves the choice to you. The Agent can turn a mode on and move between modes itself as the work changes. Web research and tool calls appear in an **Activity** dock below the answer, never above it.
+
 ## Organising
 - **Folders** group chats in the sidebar, separately for Chat and Agent. Click a folder to open it and use its `+` to start a chat inside; drag any chat onto a folder to file it, and onto the **Chats** header to take it back out.
 - **Pin** keeps a chat at the top.
@@ -202,7 +208,7 @@ Three overlapping skills often contradict each other. Keep two or three enabled 
 
 ## agent.md
 
-agent.md is your permanent instruction file. It is injected into every chat under the label *Agent instructions (highest priority after the system prompt)*.
+agent.md is your permanent instruction file. It has two lanes: **API AI** for cloud providers and **Local AI** for models running on this machine or your LAN. The lane follows the selected provider's Base URL, and a provider can also be marked **Local model host** in Settings → AI Providers, so a remote Ollama behind a tunnel or a domain still sends the leaner local file instead of the cloud one.
 
 ## What belongs there
 - Voice and craft rules that apply to everything you write.
@@ -223,12 +229,14 @@ What does **not** belong there: story facts (story bible), reusable workflows (s
 When two rules conflict the higher one wins; the model is told to say so in one line instead of silently picking.
 
 ## Editing
-Settings → agent.md: edit, then **Preview prompt** to see the compiled result. **Restore default** loads the shipped text, templates give you a novelist, editor or minimal starting point, and the counter shows characters and approximate tokens.
+Settings → agent.md: pick **API AI** or **Local AI**, edit, then **Preview prompt** to see the compiled result. **Restore default** loads that lane's shipped text, the API templates give you a novelist, editor or minimal starting point, and the counter shows characters and approximate tokens. The local lane ships short on purpose — every word is a prompt token on your own hardware — and leaving it empty sends no agent.md to local providers.
 
-Drafts survive switching sections; **Discard** throws them away.
+For a server that is not on localhost or your LAN (a tunnel, a domain in front of a home box, a remote Ollama), open Settings → AI Providers, tick **Local model host** on that provider, and save. The flag survives restarts and also makes Thinking off send `reasoning_effort` to that endpoint.
+
+Both lanes keep their own draft when you switch tabs or sections; **Discard** throws the current draft away.
 
 ## Upgrades
-When a new version ships a better default, the app replaces agent.md **only if it still matches the old shipped text exactly**. If you changed a single character, nothing is touched — a one-time toast tells you the default moved on.
+The current API default is **v3**: evidence first, lean context, canon tools, memory policy, research citations and the rating contract. When a new version ships a better default, the app replaces the API agent.md **only if it still matches an old shipped text exactly** (v1 or v2). If you changed a single character, nothing is touched — a one-time toast tells you the default moved on. The local default is seeded once; after that it belongs to you.
 
 ---
 
@@ -272,7 +280,7 @@ Agents write to chapters, not to the chat, when the output is long-form. That ke
 On the Writing board, **Sprint** starts a timed push: choose 10, 15, 25 or 50 minutes and the board shows a countdown plus the words you have added since the start. The timer never locks the editor and never edits a chapter; ending it early is one click. Your chapter is saved exactly as before.
 
 ## The bible beside the page
-The Writing board's left rail has **Chapters** and **Bible** tabs. The Bible tab searches and filters canon entries, renders an entry as Markdown, edits it in place, inserts a `[[Entry]]` reference at the caret, and sends the open entry to the AI editor as context.
+The Writing board's left rail has **Chapters** and **Bible** tabs. The Bible tab searches and filters canon entries, renders an entry as Markdown, edits it in place, inserts a link to the entry at the caret, and sends the open entry to the AI editor as context.
 
 **Import** turns Markdown, TXT, JSON and CSV files into entries in the open book. The preview names the source files, lets you choose a fallback kind and skips titles the book already has before anything is written. **Focus** hides both side panels and the app rail; Esc returns.
 
@@ -466,8 +474,8 @@ Settings → MCP stores server definitions locally — name, command, arguments,
 
 ## Adding a server
 
-1. Settings → MCP servers → **Add**, or pick one of the recommended definitions.
-2. Fill the command and arguments exactly as you would type them in a terminal, for example `npx` with `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Notes"]`.
+1. Settings → MCP servers → **Add**, or pick one of the recommended definitions (Obsidian vault, Filesystem, Memory, Fetch, Git, SQLite, Puppeteer).
+2. Fill the command and arguments exactly as you would type them in a terminal, for example `npx` with `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Notes"]`. For an Obsidian vault, pick **Obsidian vault** and replace the placeholder path with the vault folder; notes, attachments and `.obsidian` stay local.
 3. Environment variables are a JSON object: `{"API_KEY": "…"}`.
 4. Enable it. **Restart** re-runs the process; **Logs** shows what it printed.
 

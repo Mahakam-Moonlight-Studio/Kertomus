@@ -18,8 +18,8 @@ MCP (Model Context Protocol) adalah cara model memanggil tools di luar aplikasi:
 
 ## Menambah server
 
-1. Pengaturan → Server MCP → **Tambah**, atau pilih salah satu definisi yang direkomendasikan.
-2. Isi perintah dan argumen persis seperti di terminal, misalnya `npx` dengan `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Catatan"]`.
+1. Pengaturan → Server MCP → **Tambah**, atau pilih salah satu definisi yang direkomendasikan (Obsidian vault, Filesystem, Memory, Fetch, Git, SQLite, Puppeteer).
+2. Isi perintah dan argumen persis seperti di terminal, misalnya `npx` dengan `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Catatan"]`. Untuk vault Obsidian, pilih **Obsidian vault** lalu ganti path contoh dengan folder vault; catatan, lampiran, dan `.obsidian` tetap lokal.
 3. Variabel lingkungan berupa objek JSON: `{"API_KEY": "…"}`.
 4. Aktifkan. **Restart** menjalankan ulang prosesnya; **Log** menunjukkan apa yang dicetaknya.
 

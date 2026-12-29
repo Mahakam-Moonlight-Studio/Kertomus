@@ -2454,7 +2454,8 @@ export function handleDb(op: string, payload: any): any {
       // `env` stays as the caller sent it: invalid JSON is stored raw and the
       // bridge falls back to an empty map, rather than silently dropping it.
       const env = typeof payload.env === 'string' ? payload.env : JSON.stringify(payload.env || {});
-      run('INSERT INTO mcp_servers (id, name, command, args, env, enabled) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, command=excluded.command, args=excluded.args, env=excluded.env, enabled=excluded.enabled', [payload.id || uid(), payload.name, payload.command, payload.args || '[]', env, payload.enabled === false ? 0 : 1]);
+      const enabled = payload.enabled === false || payload.enabled === 0 ? 0 : 1;
+      run('INSERT INTO mcp_servers (id, name, command, args, env, enabled) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, command=excluded.command, args=excluded.args, env=excluded.env, enabled=excluded.enabled', [payload.id || uid(), payload.name, payload.command, payload.args || '[]', env, enabled]);
       return true;
     }
     case 'deleteMcpServer':

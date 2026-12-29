@@ -10,9 +10,11 @@ All notable changes to Kertomus are documented here. The format follows [Keep a 
 - **Kertomus Discord.** Added the [Kertomus Discord](https://discord.gg/3pQK84u9Gk) with the official Discord logo across the app (About, Settings → Support and Settings → About, Help menu), the English and Indonesian landing pages and release pages, the README, and the contributing guide.
 
 ### Changed
+- **Settings rail, Chat Behavior and MCP desk.** Settings now uses a framed rail with a header, per-section icons, a slim scroll area and a pinned mode switch; Chat Behavior moves under Chat & writing and shares the 1.3.8 masthead and panels. MCP Servers is rebuilt as a desk page with configured/connected/tool counters, Your servers and Recommended servers panels, readable cards with status pills, field groups, unsaved badges and confirm-before-delete, plus an Obsidian vault recommendation and clearer server-add actions.
 - **Reply styles, Skills and agent.md desks.** The three writing-setup pages in Settings share one blockier, clearer layout: a masthead with icon and actions, framed panels and count tiles. Reply styles now opens on the active style (or first style) instead of an empty editor, shows Active/Builtin/Custom labels and stats, and keeps Save in a dedicated footer. Skills gain a gate callout, segmented category tabs, compact cards with category icons and on/off state, a template gallery and a structured inspector (actions, instructions and Skill Lab). agent.md gains two lane tiles (API AI / Local AI), a template toolbar, a framed editor with counter and footer actions, and a labelled preview panel. Copy uses existing plain labels; Skills edit buttons now say "Edit skill" instead of "Edit model settings".
 
 ### Fixed
+- **New MCP servers stay off until you enable them.** Saving a server with numeric `enabled: 0` now stores it disabled, so adding a recommendation never writes an enabled row or starts a process before you approve it. Cancelling the start prompt also turns the switch back off.
 - **Chat Behavior Max tokens stays saved.** Reopening settings no longer resets the saved value to 64. `0` still means "follow the model's own ceiling", and any number from 0 to 200,000 is kept as entered.
 
 ## [1.3.7] — 2026-12-17

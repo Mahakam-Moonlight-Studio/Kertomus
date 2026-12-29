@@ -72,6 +72,12 @@ Header menampilkan model, meter token, dan chip proyek. Setiap chat menyimpan:
 - goal sesi — instruksi tersemat yang masuk ke setiap prompt,
 - pengecualian skill per chat.
 
+## Pemanggilan alat
+Chat dan Agent masing-masing mulai dengan tool calling **mati** dan punya tombol sendiri. Di **Pengaturan → Perilaku Chat** kamu memilih kategori bawaan untuk sesi baru — catatan perencanaan, Kitab Cerita, bab, proyek, memori, mode dan skill, Web, serta MCP — dan menu **Alat** setiap chat bisa menimpa daftar itu atau kembali ke bawaan meja. Menu menampilkan berapa kategori yang aktif dan mana saja; Pengaturan punya tombol Reset default untuk tiap meja. Hanya kategori yang aktif yang dikirim ke model, dan proses utama menolak panggilan dari kategori yang mati. **Riset web** sendiri adalah sebuah kategori, jadi menyalakannya juga mengaktifkan tool calling meja itu.
+
+## Mode
+Mode bersifat opsional dan mulai **mati**. Buka menu mode di composer untuk memilih Rencana atau Ide di Chat, atau Rencana, Ide, Tulis atau Edit di Agent. Balasan yang ditulis dalam mode mendapat pemisah berwarna di transkrip; balasan biasa tidak. Di Chat, kamu yang memilih. Agent bisa menyalakan dan berpindah mode sendiri saat pekerjaan berubah. Riset web dan panggilan tool muncul di dock **Aktivitas** di bawah jawaban, bukan di atasnya.
+
 ## Merapikan
 - **Folder** mengelompokkan chat di sidebar, terpisah untuk Chat dan Agent. Klik folder untuk membukanya dan pakai `+` di sana untuk mulai chat di dalamnya; tarik chat mana pun ke folder untuk memasukkannya, dan ke judul **Chat** untuk mengeluarkannya lagi.
 - **Pin** menahan chat di atas.
@@ -202,7 +208,7 @@ Tiga skill yang bertumpang tindih sering saling bertentangan. Aktifkan dua atau 
 
 ## agent.md
 
-agent.md adalah file instruksi permanenmu. Ia masuk ke setiap chat dengan label *Agent instructions (highest priority after the system prompt)*.
+agent.md adalah file instruksi permanenmu. Ada dua jalur: **API AI** untuk provider cloud dan **Local AI** untuk model yang berjalan di mesin ini atau LAN-mu. Jalurnya mengikuti Base URL provider yang dipilih, dan provider juga bisa ditandai **Server model lokal** di Pengaturan → AI Providers, jadi Ollama remote di balik tunnel atau domain tetap memakai file lokal yang lebih ringkas, bukan file cloud.
 
 ## Isi yang cocok
 - Aturan suara dan craft yang berlaku untuk semua tulisanmu.
@@ -223,12 +229,14 @@ Yang **tidak** cocok: fakta cerita (story bible), alur kerja yang bisa dipakai u
 Saat dua aturan bertabrakan, yang lebih tinggi menang; model diminta menyebutnya dalam satu baris alih-alih memilih diam-diam.
 
 ## Mengedit
-Settings → agent.md: edit, lalu **Pratinjau prompt** untuk melihat hasil gabungan. **Pulihkan bawaan** memuat teks bawaan, templat memberi titik awal novelis, editor, atau minimal, dan penghitung menunjukkan karakter serta perkiraan token.
+Settings → agent.md: pilih **API AI** atau **Local AI**, edit, lalu **Pratinjau prompt** untuk melihat hasil gabungan. **Pulihkan bawaan** memuat teks bawaan jalur itu, templat API memberi titik awal novelis, editor, atau minimal, dan penghitung menunjukkan karakter serta perkiraan token. Jalur lokal sengaja dibuat pendek — setiap kata adalah token prompt di perangkatmu sendiri — dan membiarkannya kosong berarti agent.md tidak dikirim ke provider lokal.
 
-Draf bertahan saat berpindah bagian; **Buang** menghapusnya.
+Untuk server yang bukan di localhost atau LAN-mu (tunnel, domain di depan komputer rumah, Ollama remote), buka Pengaturan → AI Providers, centang **Server model lokal** pada provider itu, lalu simpan. Tanda ini bertahan setelah restart dan juga membuat Thinking mati mengirim `reasoning_effort` ke endpoint tersebut.
+
+Kedua jalur menyimpan drafnya sendiri saat kamu berpindah tab atau bagian; **Buang** menghapus draf yang sedang terbuka.
 
 ## Upgrade
-Saat versi baru membawa bawaan yang lebih baik, agent.md diganti **hanya jika masih persis sama dengan teks bawaan lama**. Ubah satu karakter saja, tidak ada yang disentuh — toast sekali memberi tahu bahwa bawaannya berubah.
+Bawaan API saat ini adalah **v3**: bukti dulu, konteks ringkas, tools canon, kebijakan memori, sitasi riset, dan kontrak rating. Saat versi baru membawa bawaan yang lebih baik, agent.md API diganti **hanya jika masih persis sama dengan teks bawaan lama** (v1 atau v2). Ubah satu karakter saja, tidak ada yang disentuh — toast sekali memberi tahu bahwa bawaannya berubah. Bawaan lokal diisi sekali; setelah itu milikmu.
 
 ---
 
@@ -272,7 +280,7 @@ Agen menulis ke bab, bukan ke chat, saat keluarannya panjang. Prosa tetap di lua
 Di papan Tulis, **Sprint** memulai dorongan berwaktu: pilih 10, 15, 25, atau 50 menit dan papan menampilkan hitungan mundur serta jumlah kata yang bertambah sejak mulai. Timer tidak mengunci editor dan tidak mengubah bab; berhenti lebih awal cukup satu klik. Babmu tersimpan persis seperti sebelumnya.
 
 ## Kitab di samping halaman
-Rel kiri papan Tulis punya tab **Bab** dan **Kitab**. Tab Kitab mencari dan menyaring entri kanon, merender entri sebagai Markdown, mengeditnya di tempat, menyisipkan referensi `[[Entri]]` di kursor, dan mengirim entri yang terbuka ke editor AI sebagai konteks.
+Rel kiri papan Tulis punya tab **Bab** dan **Kitab**. Tab Kitab mencari dan menyaring entri kanon, merender entri sebagai Markdown, mengeditnya di tempat, menyisipkan tautan ke entri di kursor, dan mengirim entri yang terbuka ke editor AI sebagai konteks.
 
 **Impor** mengubah file Markdown, TXT, JSON, dan CSV menjadi entri di buku yang sedang terbuka. Pratinjaunya menyebut file sumber, membiarkanmu memilih jenis cadangan, dan melewati judul yang sudah ada sebelum ada yang ditulis. **Fokus** menyembunyikan kedua panel samping dan rel aplikasi; Esc mengembalikannya.
 
@@ -466,8 +474,8 @@ Settings → MCP menyimpan definisi server secara lokal — nama, perintah, argu
 
 ## Menambah server
 
-1. Pengaturan → Server MCP → **Tambah**, atau pilih salah satu definisi yang direkomendasikan.
-2. Isi perintah dan argumen persis seperti di terminal, misalnya `npx` dengan `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Catatan"]`.
+1. Pengaturan → Server MCP → **Tambah**, atau pilih salah satu definisi yang direkomendasikan (Obsidian vault, Filesystem, Memory, Fetch, Git, SQLite, Puppeteer).
+2. Isi perintah dan argumen persis seperti di terminal, misalnya `npx` dengan `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Catatan"]`. Untuk vault Obsidian, pilih **Obsidian vault** lalu ganti path contoh dengan folder vault; catatan, lampiran, dan `.obsidian` tetap lokal.
 3. Variabel lingkungan berupa objek JSON: `{"API_KEY": "…"}`.
 4. Aktifkan. **Restart** menjalankan ulang prosesnya; **Log** menunjukkan apa yang dicetaknya.
 

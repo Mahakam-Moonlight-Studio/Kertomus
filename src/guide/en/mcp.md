@@ -18,8 +18,8 @@ MCP (Model Context Protocol) is how a model calls tools that live outside the ap
 
 ## Adding a server
 
-1. Settings → MCP servers → **Add**, or pick one of the recommended definitions.
-2. Fill the command and arguments exactly as you would type them in a terminal, for example `npx` with `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Notes"]`.
+1. Settings → MCP servers → **Add**, or pick one of the recommended definitions (Obsidian vault, Filesystem, Memory, Fetch, Git, SQLite, Puppeteer).
+2. Fill the command and arguments exactly as you would type them in a terminal, for example `npx` with `["-y", "@modelcontextprotocol/server-filesystem", "D:\\Notes"]`. For an Obsidian vault, pick **Obsidian vault** and replace the placeholder path with the vault folder; notes, attachments and `.obsidian` stay local.
 3. Environment variables are a JSON object: `{"API_KEY": "…"}`.
 4. Enable it. **Restart** re-runs the process; **Logs** shows what it printed.
 

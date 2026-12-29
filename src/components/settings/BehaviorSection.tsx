@@ -122,11 +122,16 @@ export function BehaviorSection({ mode }: { mode?: 'simple' | 'advanced' }) {
   }
 
   return (
-    <div className="behavior-settings">
-      <h1 className="behavior-title">
-        <Icon name="brain" size={18} /> {t('settings.behavior')}
-      </h1>
-      <div className="subtitle">{t('behavior.sub')}</div>
+    <div className="behavior-settings desk-page">
+      <header className="desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title behavior-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="brain" size={18} /></span>
+            <span>{t('settings.behavior')}</span>
+          </h1>
+          <p className="desk-sub">{t('behavior.sub')}</p>
+        </div>
+      </header>
 
       <div className="behavior-toolbar">
         <span className="behavior-toolbar-hint">{t('behavior.toolbarHint')}</span>

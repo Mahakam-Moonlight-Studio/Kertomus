@@ -55,8 +55,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 
 export const SETTINGS_GROUPS: SettingsGroup[] = [
   { id: 'general', labelKey: 'settings.group.general', sections: ['general'] },
-  { id: 'ai', labelKey: 'settings.group.ai', sections: ['providers', 'models', 'behavior'] },
-  { id: 'chat', labelKey: 'settings.group.chat', sections: ['styles', 'skills', 'agentmd'] },
+  { id: 'ai', labelKey: 'settings.group.ai', sections: ['providers', 'models'] },
+  { id: 'chat', labelKey: 'settings.group.chat', sections: ['behavior', 'styles', 'skills', 'agentmd'] },
   { id: 'appearance', labelKey: 'settings.group.appearance', sections: ['appearance'] },
   { id: 'data', labelKey: 'settings.group.data', sections: ['memory', 'usage', 'data'] },
   { id: 'extend', labelKey: 'settings.group.extend', sections: ['plugins', 'automations', 'mcp'], advancedOnly: true },

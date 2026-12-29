@@ -25,6 +25,25 @@ import { SupportSection } from './settings/SupportSection';
 import type { AppInfo } from '../types';
 
 /** Which guide article explains each settings section (Task 9). */
+const SECTION_ICONS: Record<SettingsSection, Parameters<typeof Icon>[0]['name']> = {
+  general: 'settings',
+  providers: 'plug',
+  models: 'cpu',
+  behavior: 'brain',
+  styles: 'quill',
+  skills: 'bolt',
+  agentmd: 'file',
+  appearance: 'sparkle',
+  memory: 'memory',
+  usage: 'clock',
+  data: 'folderOpen',
+  plugins: 'tools',
+  automations: 'refresh',
+  mcp: 'server',
+  support: 'heart',
+  about: 'book'
+};
+
 const SECTION_GUIDE: Record<string, string> = {
   general: 'getting-started',
   providers: 'getting-started',
@@ -179,13 +198,16 @@ export function SettingsView({ initialSection, initialMode }: { initialSection?:
     <div className="page" style={{ height: '100vh', overflow: 'hidden' }}>
       <div className="settings-layout">
         <div className="settings-nav">
-          <button className="settings-back" onClick={returnFromSettings}>
-            <Icon name="chevronRight" size={12} />
-            <span>{t('settings.backTo').replace('{place}', backLabel)}</span>
-          </button>
-          <h2 style={{ padding: '0 8px', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Icon name="settings" size={15} /> {t('settings.title')}
-          </h2>
+          <div className="settings-nav-head">
+            <button className="settings-back" onClick={returnFromSettings}>
+              <Icon name="chevronRight" size={12} />
+              <span>{t('settings.backTo').replace('{place}', backLabel)}</span>
+            </button>
+            <h2 className="settings-nav-title">
+              <span className="settings-nav-title-icon" aria-hidden="true"><Icon name="settings" size={15} /></span>
+              <span>{t('settings.title')}</span>
+            </h2>
+          </div>
 
           <div className="settings-search">
             <Icon name="search" size={13} />
@@ -209,39 +231,48 @@ export function SettingsView({ initialSection, initialMode }: { initialSection?:
             )}
           </div>
 
-          {q.trim() ? (
-            <div className="settings-results" role="listbox" aria-label={t('settings.search')}>
-              {results.length === 0 && <div className="hint" style={{ padding: '6px 10px' }}>{t('palette.noResults')}</div>}
-              {results.map((r, i) => (
-                <button
-                  key={r.entry.id}
-                  data-id={r.entry.id}
-                  role="option"
-                  aria-selected={i === sel}
-                  className={`settings-result ${i === sel ? 'active' : ''}`}
-                  onMouseEnter={() => setSel(i)}
-                  onClick={() => openResult(i)}
-                >
-                  <span>{r.label}</span>
-                  <small>{t('settings.' + r.entry.section)}</small>
-                </button>
-              ))}
-            </div>
-          ) : (
-            SETTINGS_GROUPS.map((g) => {
-              if (g.advancedOnly && mode === 'simple') return null;
-              return (
-                <div className="settings-group" key={g.id}>
-                  <div className="settings-group-label">{t(g.labelKey)}</div>
-                  {g.sections.map((s) => (
-                    <button key={s} className={section === s ? 'active' : ''} onClick={() => setSection(s)}>
-                      {t('settings.' + s)}
-                    </button>
-                  ))}
-                </div>
-              );
-            })
-          )}
+          <div className="settings-nav-scroll">
+            {q.trim() ? (
+              <div className="settings-results" role="listbox" aria-label={t('settings.search')}>
+                {results.length === 0 && <div className="hint" style={{ padding: '6px 10px' }}>{t('palette.noResults')}</div>}
+                {results.map((r, i) => (
+                  <button
+                    key={r.entry.id}
+                    data-id={r.entry.id}
+                    role="option"
+                    aria-selected={i === sel}
+                    className={`settings-result ${i === sel ? 'active' : ''}`}
+                    onMouseEnter={() => setSel(i)}
+                    onClick={() => openResult(i)}
+                  >
+                    <span>{r.label}</span>
+                    <small>{t('settings.' + r.entry.section)}</small>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              SETTINGS_GROUPS.map((g) => {
+                if (g.advancedOnly && mode === 'simple') return null;
+                return (
+                  <div className="settings-group" key={g.id}>
+                    <div className="settings-group-label">{t(g.labelKey)}</div>
+                    {g.sections.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className={section === s ? 'active' : ''}
+                        aria-current={section === s ? 'page' : undefined}
+                        onClick={() => setSection(s)}
+                      >
+                        <span className="settings-nav-icon" aria-hidden="true"><Icon name={SECTION_ICONS[s]} size={14} /></span>
+                        <span className="settings-nav-label">{t('settings.' + s)}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })
+            )}
+          </div>
 
           <div className="settings-mode">
             <button
