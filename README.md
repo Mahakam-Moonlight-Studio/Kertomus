@@ -81,36 +81,49 @@ your actual story — and gives you the room to shape it.
 | **The model you already pay for** | OpenAI, Anthropic, OpenRouter, Groq, Ollama, LM Studio, or any OpenAI-compatible `/v1` endpoint. One provider card per service, any model per chat. |
 | **Local by default** | SQLite on your disk, keys in the OS credential vault, no account, no cloud sync, no telemetry. The renderer cannot even open a socket. |
 
-## New in 1.3.7
+## New in 1.3.8
 
-**The Revision Desk and Submission Kit edition — audit the manuscript, send
-guided revision passes to Agent, and export a standard manuscript DOCX.**
+**The New Studio Edition — every desk rebuilt, Writing canvases, an honest AI
+Slop score and the De-slop engine, a Story Bible Map and Model Combos.**
 
-- **Revision Desk.** A new page audits the active book without calling a model:
-  broken `[[Entry]]` links, unused Story Bible entries, empty chapters, stale
-  entry links and per-chapter entry usage. Every finding opens the chapter or
-  the Story Bible directly.
-- **Guided revision passes.** Pick a chapter and run a Line edit, Continuity,
-  Pacing or Dialogue pass. Agent reads the chapter and canon first, returns
-  prioritized before/after findings, and leaves the manuscript untouched unless
-  you ask it to apply edits.
-- **Submission Kit.** Each project now stores a synopsis and query letter with
-  live word counts, plus a one-click **Export standard manuscript (DOCX)**: title
-  page, Times New Roman 12 pt, double spacing, 1-inch margins and chapter page
-  breaks. The same DOCX export joins the Projects export menu.
-- **Clearer Agent tools.** Every tool and parameter now explains when to call
-  it and what it returns. New `update_project` edits title, pitch, genre,
-  targets, synopsis and query letter; errors name the next tool or argument to
-  fix, and `read_project`/`read_chapter` return richer metadata.
-- **Chat Behavior actions.** Settings → Chat Behavior adds **Save changes**,
-  **Reset to defaults** and **Restore original template**, while changes keep
-  auto-saving as you edit.
-- **Schema 20 and studio polish.** Additive migration adds the two submission
-  columns and indexes for project, folder, Text Dump and version lookups. Range
-  sliders follow the accent colour, focus rings and scrollbars are consistent,
-  and the Story sidebar item finally highlights when active.
+<p align="center">
+  <img src="docs/screenshots/1.3.8/01-writing.jpg" alt="Kertomus 1.3.8 Writing mode: paragraph blocks, chapter rail and the paragraph AI editor with Critique, Humanize, De-slop and more." width="860">
+</p>
 
-[The complete release notes, including every fix and documentation change →](CHANGELOG.md#137--2026-12-17)
+| Story Bible Map | AI Slop score |
+| --- | --- |
+| ![Story Bible Map with entry links and inspector](docs/screenshots/1.3.8/03-story-map.jpg) | ![Writing Preview with the 60/25/15 AI Slop breakdown and matched patterns](docs/screenshots/1.3.8/02-writing-preview.jpg) |
+
+- **A studio rebuilt around the manuscript.** Chapters, Text Dump, Planning
+  notes, Writing Statistics, Story Bible, AI Providers, Combos, Models,
+  Automations, Plugins, Data, Usage, Memory, Appearance, Reply styles, Skills,
+  agent.md, Chat Behavior and MCP Servers share one warm, framed masthead that
+  stacks cleanly below 980px. The sidebar follows the app theme.
+- **Writing canvases and a paragraph AI editor.** Writing gains **Preview**,
+  **Chapter**, **Blank** and **Agent** canvases; each paragraph is its own block.
+  The right panel runs ten paragraph actions — Critique, Humanize, De-slop,
+  Rephrase, Concise, Expand, Shrink, Dramatic, Polish and Continue — with live
+  word diffs, Insert after, Replace paragraph and a remembered **Thinking**
+  toggle.
+- **Official AI Slop score and De-slop engine.** The local 0–100 score combines
+  the FeedHive regex catalogue with the EQ-Bench Creative Writing composite
+  (60% slop words, 25% contrast, 15% trigrams) and takes the higher of the two.
+  **De-slop** runs a two-stage review-then-refactor protocol from
+  blader/humanizer and Nanako0129/sepia; Agent gets a remembered **De-slop**
+  composer toggle and a slop score chip on every assistant reply. Everything is
+  computed locally.
+- **Story Bible Map.** A List/Map switch turns the Bible into a mind map: root →
+  kind hubs → entries, real inter-entry links, drag to arrange, pan, zoom, fit,
+  kind filters and an inspector with tags, links and Markdown preview.
+- **Model Combos and AI Providers gallery.** Group models under one name with
+  **Fallback** or **Round Robin** (schema 21) and pick the combo anywhere a model
+  is chosen. AI Providers gains search, preset tiles and connected status tiles.
+- **Simple Chat home, Advance mode and a new book dialog.** Chat starts calmer
+  with a two-column starter grid; Settings → General brings the full toolbar back.
+  The new-book dialog is rebuilt at 900px with cover preview, segmented controls,
+  chapter stepper and word target.
+
+[The complete release notes, including every fix and documentation change →](CHANGELOG.md#138--2027-01-01)
 
 ## What the studio does
 
@@ -171,23 +184,21 @@ guided revision passes to Agent, and export a standard manuscript DOCX.**
 | Ollama | `http://localhost:11434/v1` |
 | LM Studio | `http://localhost:1234/v1` |
 
-Open **Settings → AI Providers → Add provider**, paste the key, run **Fetch
-models**, then choose a model in the chat header. Ollama and LM Studio need no
-key. A `404 model not found` from the model list still counts as a valid key, so
+Open **Settings → AI Providers**, pick a preset tile (or **Add OpenAI-compatible** / **Add Anthropic-compatible**), paste the key, run **Fetch models**, then choose a model in the chat header. Group several models under one name in **Settings → AI → Combos** and pick the combo anywhere a model is chosen. Ollama and LM Studio need no key. A `404 model not found` from the model list still counts as a valid key, so
 hosted gateways that reject probe models work too.
 
 ## Install
 
-Prebuilt binaries for **v1.3.7** are attached to the
+Prebuilt binaries for **v1.3.8** are attached to the
 [GitHub releases](https://github.com/Mahakam-Moonlight-Studio/Kertomus/releases).
 Each platform has a full installer/app and a portable folder build.
 
 | Platform | Full app | Folder |
 | --- | --- | --- |
-| Windows | `Kertomus-1.3.7-win-x64.exe` (NSIS installer) | `Kertomus-1.3.7-win-x64.zip` |
-| macOS | `Kertomus-1.3.7-mac-universal.dmg` (universal) | `Kertomus-1.3.7-mac-universal.zip` / `Kertomus-1.3.7-mac-arm64.zip` |
-| Linux (x64) | `Kertomus-1.3.7-linux-x86_64.AppImage` | `Kertomus-1.3.7-linux-x64.tar.gz` |
-| Linux (arm64) | `Kertomus-1.3.7-linux-arm64.AppImage` | `Kertomus-1.3.7-linux-arm64.tar.gz` |
+| Windows | `Kertomus-1.3.8-win-x64.exe` (NSIS installer) | `Kertomus-1.3.8-win-x64.zip` |
+| macOS | `Kertomus-1.3.8-mac-universal.dmg` (universal) | `Kertomus-1.3.8-mac-universal.zip` / `Kertomus-1.3.8-mac-arm64.zip` |
+| Linux (x64) | `Kertomus-1.3.8-linux-x86_64.AppImage` | `Kertomus-1.3.8-linux-x64.tar.gz` |
+| Linux (arm64) | `Kertomus-1.3.8-linux-arm64.AppImage` | `Kertomus-1.3.8-linux-arm64.tar.gz` |
 
 The macOS disk image and the main macOS zip are universal (Intel + Apple
 silicon); the `mac-arm64` zip is smaller and Apple-silicon only.
@@ -215,8 +226,8 @@ Each AppImage and tarball also has a detached `.asc` signature, so a single
 file can be checked without the manifest:
 
 ```bash
-gpg --verify Kertomus-1.3.7-linux-x86_64.AppImage.asc \
-  Kertomus-1.3.7-linux-x86_64.AppImage
+gpg --verify Kertomus-1.3.8-linux-x86_64.AppImage.asc \
+  Kertomus-1.3.8-linux-x86_64.AppImage
 ```
 
 Release key fingerprint:
@@ -365,3 +376,13 @@ Starring the repo, filing a clear bug report, telling another writer,
 [following Kertomus on Product Hunt](https://www.producthunt.com/products/kertomus?utm_source=other&utm_medium=social),
 and saying hello in the [Kertomus Discord](https://discord.gg/3pQK84u9Gk) help just
 as much.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=mahakam-moonlight-studio%2Fkertomus&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=mahakam-moonlight-studio/kertomus&type=date&theme=dark&legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=mahakam-moonlight-studio/kertomus&type=date&legend=top-left" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=mahakam-moonlight-studio/kertomus&type=date&legend=top-left" />
+  </picture>
+</a>

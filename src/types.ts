@@ -19,6 +19,21 @@ export interface Provider {
   local?: boolean | number;
 }
 
+export type ComboStrategy = 'fallback' | 'roundrobin';
+export interface ComboModel {
+  providerId: string;
+  model: string;
+}
+/** One named model group with a routing strategy (v1.3.8). */
+export interface ComboRow {
+  id: string;
+  name: string;
+  strategy: ComboStrategy;
+  models: ComboModel[];
+  created_at?: number;
+  updated_at?: number;
+}
+
 export type WorkFormat = 'short-story' | 'novel' | 'book' | 'fanfic' | 'script';
 export type ContentRating = 'family' | 'teen' | 'mature';
 export interface Project {
@@ -422,6 +437,7 @@ export interface GenerateRequest {
   /** The renderer names the provider; the main process resolves the stored
    *  base URL and API key itself, so neither is trusted from this payload. */
   provider: { id: string; name?: string; baseUrl?: string; apiKey?: string; enabled?: boolean; models?: string[]; kind?: string; local?: boolean | number };
+  /** Model id, or `combo:<id>` for a model combo routed in the main process. */
   model: string;
   messages: { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; tool_calls?: any[]; tool_call_id?: string }[];
   temperature?: number;
@@ -454,6 +470,11 @@ export interface GenResultData {
   tokensCached?: number;
   /** The provider refused the thinking parameter (result came from the retry). */
   thinkingRejected?: boolean;
+  /** Actual provider/model that answered (set for combos). */
+  usedProviderId?: string;
+  usedModel?: string;
+  /** True when the user stopped the stream; partial text is still returned. */
+  aborted?: boolean;
 }
 
 declare global {

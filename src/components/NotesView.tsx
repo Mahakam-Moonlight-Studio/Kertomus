@@ -240,12 +240,15 @@ export function NotesView() {
 
   return (
     <div className="page notes-page">
-      <div className="notes-head">
-        <div>
-          <h1>{t('notes.title')}</h1>
-          <div className="subtitle">{t('notes.sub')}</div>
+      <header className="notes-head desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="file" size={18} /></span>
+            <span>{t('notes.title')}</span>
+          </h1>
+          <div className="desk-sub">{t('notes.sub')}</div>
         </div>
-        <div className="notes-head-actions">
+        <div className="notes-head-actions desk-actions">
           <button className="ghost" disabled={busy} onClick={() => { void importNotes(); }} title={t('notes.importHint')}>
             <Icon name="upload" size={14} /> {t('notes.import')}
           </button>
@@ -259,7 +262,7 @@ export function NotesView() {
             <Icon name="plus" size={14} /> {t('notes.new')}
           </button>
         </div>
-      </div>
+      </header>
 
       {notesChatFilter && (
         <div className="notes-chat-filter">
@@ -275,16 +278,20 @@ export function NotesView() {
       )}
 
       <div className="notes-filters" role="group" aria-label={t('notes.title')}>
-        {filters.map((f) => (
-          <button
-            key={f}
-            className={`chip ${filter === f ? 'active' : ''}`}
-            aria-pressed={filter === f}
-            onClick={() => setFilter(f)}
-          >
-            {f === 'all' ? t('notes.all') : noteKindLabel(t, f)}
-          </button>
-        ))}
+        {filters.map((f) => {
+          const count = f === 'all' ? scope.length : scope.filter((n) => n.kind === f).length;
+          return (
+            <button
+              key={f}
+              className={`chip ${filter === f ? 'active' : ''}`}
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+            >
+              {f === 'all' ? t('notes.all') : noteKindLabel(t, f)}
+              <em className="notes-filter-count">{count}</em>
+            </button>
+          );
+        })}
       </div>
 
       <div className="notes-layout">
@@ -363,16 +370,18 @@ export function NotesView() {
               <label>{t('notes.titleLabel')}</label>
               <input
                 value={draft.title}
+                aria-label={t('notes.titleLabel')}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                 placeholder={t('notes.untitled')}
               />
             </div>
 
-            <div className="field">
+            <div className="field note-content-field">
               <label>{t('notes.contentLabel')}</label>
               <textarea
                 rows={16}
                 value={draft.content}
+                aria-label={t('notes.contentLabel')}
                 onChange={(e) => setDraft({ ...draft, content: e.target.value })}
                 placeholder={t('notes.contentPlaceholder')}
               />

@@ -141,7 +141,7 @@ export function Modal({
   onClose,
   children,
   footer,
-  width = 560,
+  width = 620,
 }: {
   title: string;
   onClose: () => void;
@@ -225,7 +225,7 @@ export function Modal({
   }, []);
   return (
     <div className="ui-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={attachCard} className="ui-modal-card" style={{ maxWidth: width }} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
+      <div ref={attachCard} className="ui-modal-card" style={{ width: `min(${width}px, calc(100vw - 40px))`, maxWidth: width }} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <div className="ui-modal-head">
           <h3>{title}</h3>
           <button className="small ghost" onClick={onClose} aria-label="Close"><Icon name="x" size={15} /></button>

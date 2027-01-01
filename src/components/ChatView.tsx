@@ -41,6 +41,7 @@ import {
 import type { Attachment } from '../lib/chatContext';
 import { LOW_MEMORY } from '../lib/deviceProfile';
 import { allowedToolNames, allowsMcp, parseChatToolCategories, type ToolCategoryId } from '../lib/toolCategories';
+import { pickableModelIds, resolveModelSelection } from '../lib/combos';
 
 const DEGRADED_MS = 6000;
 
@@ -54,6 +55,13 @@ function thinkLevelBudget(level: ThinkLevel): number | null {
 }
 function budgetToThinkLevel(n: number): ThinkLevel {
   return n <= 2048 ? 'low' : n <= 8192 ? 'medium' : n <= 16384 ? 'high' : 'max';
+}
+
+/** Agent workspace: remembered anti-slop guard switch (local preference). */
+const DESLOP_KEY = 'kertomus.agent.deslop';
+function readDeslopPref(): boolean {
+  if (typeof window === 'undefined') return false;
+  try { return window.localStorage.getItem(DESLOP_KEY) === '1'; } catch { return false; }
 }
 
 /** Agent tools that change story-bible rows — the view must refresh itself. */
@@ -98,11 +106,13 @@ let pendingChatDraft: string | null = null;
 export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' } = {}) {
   const t = useT();
   const settings = useSettings();
+  const simpleChat = workspace === 'chat' && settings.settingsMode === 'simple';
   // Field-level selectors: ChatView used to subscribe to the WHOLE data store,
   // so adding a story entry or chapter re-rendered the entire transcript.
   const chats = useData((s) => s.chats);
   const projects = useData((s) => s.projects);
   const providers = useData((s) => s.providers);
+  const combos = useData((s) => s.combos);
   const styles = useData((s) => s.styles);
   const allChapters = useData((s) => s.chapters);
   const allStory = useData((s) => s.story);
@@ -290,7 +300,13 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   const [thinkBudget, setThinkBudget] = useState<number | null>(null);
   // Local mirror so the picker reacts instantly; the chat row is the truth.
   const [thinkLevel, setThinkLevel] = useState<ThinkLevel | null>(null);
+  const [deslopOn, setDeslopOn] = useState<boolean>(readDeslopPref);
   const [memOn, setMemOn] = useState<boolean | null>(null);
+
+  function toggleDeslop(v: boolean) {
+    setDeslopOn(v);
+    try { window.localStorage.setItem(DESLOP_KEY, v ? '1' : '0'); } catch { /* private mode */ }
+  }
   // Session goal pinned from the composer ADD panel — injected into every
   // system prompt until cleared (null = no goal).
   const [goal, setGoal] = useState<string | null>(null);
@@ -578,8 +594,11 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
   const effModel = ovModel ?? settings.defaultModel ?? null;
   // Resolve the provider that OWNS the selected model — never fall back to a
   // random enabled provider, or the request 404s against the wrong endpoint.
-  const effProvider: Provider | null =
-    enabledProviders.find((p) => (Array.isArray(p.models) ? p.models : []).includes(effModel || '')) || null;
+  // A combo resolves to its first usable provider; the main process routes
+  // `combo:<id>` through the combo's own strategy.
+  const selection = resolveModelSelection(effModel, providers, combos);
+  const effProvider: Provider | null = selection.provider;
+  const effCombo = selection.combo;
   // Per-model tuning from the Edit-model modal (context/maxTokens/temp/topP/budget).
   const modelOv = getModelOverride(settings.modelOverrides, effProvider?.id, effModel);
   // Local model hosts get the lean agent.md automatically (v1.3.6), so a
@@ -704,6 +723,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       toolsEnabled: toolsActive,
       toolScope: chatAgentOn ? 'agent' : 'chat',
       webSearch: webSearchOn && toolsOn,
+      deslop: chatAgentOn && deslopOn,
       allowedTools,
       allowMcp,
       // Notes are prompt context for Agent. Chat reads them through read_notes.
@@ -732,15 +752,14 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     }
 
     if (!enabledProviders.length) { ui.toast(t('chat.noProvider'), 'error'); return; }
-    if (!effModel || !effProvider) { ui.toast(t('chat.noModel'), 'error'); return; }
+    if (!effModel) { ui.toast(t('chat.noModel'), 'error'); return; }
     // The selected model must actually belong to a provider — otherwise the
     // request silently goes to the first enabled provider and 404s there.
-    const modelProvider =
-      enabledProviders.find((p) => (Array.isArray(p.models) ? p.models : []).includes(effModel)) || null;
-    if (!modelProvider) {
-      ui.toast(`${effModel}: ${t('chat.modelNotOnProvider')}`, 'error');
+    if (!effProvider) {
+      ui.toast(effCombo ? t('chat.noCombo') : `${effModel}: ${t('chat.modelNotOnProvider')}`, 'error');
       return;
     }
+    const modelProvider = effProvider;
     if (!effProvider.baseUrl || !String(effProvider.baseUrl).trim()) {
       ui.toast(t('chat.baseUrlMissing').replace('{name}', effProvider.name), 'error');
       return;
@@ -1032,7 +1051,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     const thinkingRefused = res.ok
       ? !!res.data?.thinkingRejected
       : (!userAborted && thinkResolved.enabled && /thinking|reasoning|budget/i.test(String(res.error || '')));
-    if (thinkingRefused && thinkCapsKey) {
+    if (thinkingRefused && thinkCapsKey && !effCombo) {
       // Merge in the main process (it owns the registry) and refresh the store
       // so the composer hides the control on the next render. Fire-and-forget:
       // a failed write must never block the reply.
@@ -1043,12 +1062,14 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
 
     // Auto health tracking: feed the model status bar from real usage.
     // Deliberate user aborts are excluded — they say nothing about model health.
+    const healthProviderId = (res.ok && res.data?.usedProviderId) || provider.id;
+    const healthModel = (res.ok && res.data?.usedModel) || effModel || '';
     if (!userAborted) {
       if (res.ok && !aborted) {
         const latency = Date.now() - startedAt;
-        useVerifyStore.getState().record(provider.id, effModel, latency > DEGRADED_MS ? 'degraded' : 'ok', latency);
+        useVerifyStore.getState().record(healthProviderId, healthModel, latency > DEGRADED_MS ? 'degraded' : 'ok', latency);
       } else if (!res.ok) {
-        useVerifyStore.getState().record(provider.id, effModel, 'fail', 0);
+        useVerifyStore.getState().record(healthProviderId, healthModel, 'fail', 0);
       }
     }
 
@@ -1541,8 +1562,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     else void bubbleActions.current.regenFrom(m);
   }, []);
 
-  // Per-chat model options: union of all providers' models
-  const allModels = Array.from(new Set(enabledProviders.flatMap((p) => p.models as string[])));
+  // Per-chat model options: every enabled provider model plus usable combos
+  const allModels = pickableModelIds(providers, combos);
 
   // Assistant replies already saved as chapters this session (button turns
   // into a checkmark so the same text can't be duplicated by double-clicks).
@@ -1606,7 +1627,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     chat?.id, chat?.project_id, ovSystem, attachments, goal,
     settings.defaultSystem, agentMdForProvider, settings.memoryEnabled,
     settings.defaultStyleId, memOn, webSearchOn, notes,
-    chatAgentOn, chatModeOn, chat?.skills_on, selectedToolCategories, allowMcp, mcpToolNames
+    chatAgentOn, chatModeOn, chat?.skills_on, selectedToolCategories, allowMcp, mcpToolNames, deslopOn
   ]);
   const contextUsedTokens = useMemo(() => {
     const messagesTokens = visibleMessages.reduce(
@@ -1645,8 +1666,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
       list.push({ label: t('chat.suggest.summarize'), prompt: t('chat.suggest.summarizePrompt') });
     }
     list.push({ label: t('chat.suggest.outline'), prompt: t('chat.suggest.outlinePrompt') });
-    return list.slice(0, 4);
-  }, [latestChapter, projectChapters, allStory, t]);
+    return list.slice(0, simpleChat ? 2 : 4);
+  }, [latestChapter, projectChapters, allStory, t, simpleChat]);
 
   async function setModePersist(mode: ChatMode | null) {
     setChatMode(mode ?? 'none');
@@ -1735,7 +1756,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
     );
   }
 
-  const ov = showAdvanced;
+  const ov = showAdvanced && !simpleChat;
   const pinned = Number(chat.pinned) === 1 || chat.pinned === true;
   // Notes this conversation wrote (auto-captured plans or save_note calls).
   // The header count is the link into Notes; a chat with none still opens the
@@ -1749,15 +1770,21 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
 
   return (
     <div className={`chat-root ${headerHidden ? 'header-hidden' : ''} ${zen ? 'zen' : ''}`}>
-      <div className={`chat-header ${headerScrolled ? 'scrolled' : ''}`}>
+      <div className={`chat-header ${headerScrolled ? 'scrolled' : ''} ${simpleChat ? 'is-simple' : ''}`}>
         <div className="title">{chat.title}</div>
 
         {/* Capability strip: what this model can do BEFORE sending, plus the
             prompt estimate so a 400 from the context limit is avoidable. */}
         <div className="chat-caps">
           {effModel && effProvider && (
-            <span className="cc-model" title={`${effProvider.name} · ${effModel}`}>
-              {effModel}<span className="cc-prov"> · {effProvider.name}</span>
+            <span
+              className="cc-model"
+              title={effCombo
+                ? `${effCombo.name} · ${t('model.providerModels').replace('{n}', String(effCombo.models.length))}`
+                : `${effProvider.name} · ${effModel}`}
+            >
+              {effCombo ? effCombo.name : effModel}
+              {!effCombo && <span className="cc-prov"> · {effProvider.name}</span>}
             </span>
           )}
           {effProvider && isLocalEndpoint(effProvider.baseUrl, effProvider.local) && (
@@ -1765,6 +1792,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
               <Icon name="cpu" size={10} /> {t('chat.localBadge')}
             </span>
           )}
+          {!simpleChat && (
+            <>
           <span
             className={`cap-dot ${thinkSupport === 'yes' ? 'on' : thinkSupport === 'no' ? 'off' : 'unk'}`}
             title={thinkSupport === 'yes' ? t('think.capYes') : thinkSupport === 'no' ? t('think.capNo') : t('think.capUnknown')}
@@ -1786,8 +1815,11 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
               {fmtTokens(contextUsedTokens)}{contextWindow > 0 ? ` / ${fmtTokens(contextWindow)}` : ''}
             </span>
           </span>
+            </>
+          )}
         </div>
 
+        {!simpleChat && (
         <button
           className={`small ghost notes-link ${chatNoteCount ? 'has-notes' : ''}`}
           onClick={openChatNotes}
@@ -1797,11 +1829,12 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
           <Icon name="file" size={15} />
           {chatNoteCount > 0 && <span className="notes-link-count">{chatNoteCount}</span>}
         </button>
-        <button className="small ghost" onClick={() => setModelModal(true)} title={t('model.editTitle')} aria-label={t('model.editTitle')}><Icon name="cpu" size={15} /></button>
-        <button className="small ghost" onClick={() => setShowAdvanced(!showAdvanced)} title={t('advanced.title')} aria-label={t('advanced.title')}><Icon name="settings" size={15} /></button>
-        <button className={`small ghost ${zen ? 'active' : ''}`} onClick={() => setZen(!zen)} title={t('chat.zen')} aria-label={t('chat.zen')}><Icon name="expand" size={15} /></button>
-        <button className={`small ghost ${ui.sidebarHidden ? 'active' : ''}`} onClick={() => ui.setSidebarHidden(!ui.sidebarHidden)} title={ui.sidebarHidden ? t('chat.showSidebar') : t('chat.hideSidebar')} aria-label={ui.sidebarHidden ? t('chat.showSidebar') : t('chat.hideSidebar')}><Icon name="panelLeft" size={15} /></button>
-        <button className="small ghost" onClick={regenLast} disabled={streaming} title={t('chat.regenLast')} aria-label={t('chat.regenLast')}><Icon name="refresh" size={15} /></button>
+        )}
+        {!simpleChat && <button className="small ghost" onClick={() => setModelModal(true)} disabled={!!effCombo} title={t('model.editTitle')} aria-label={t('model.editTitle')}><Icon name="cpu" size={15} /></button>}
+        {!simpleChat && <button className="small ghost" onClick={() => setShowAdvanced(!showAdvanced)} title={t('advanced.title')} aria-label={t('advanced.title')}><Icon name="settings" size={15} /></button>}
+        {!simpleChat && <button className={`small ghost ${zen ? 'active' : ''}`} onClick={() => setZen(!zen)} title={t('chat.zen')} aria-label={t('chat.zen')}><Icon name="expand" size={15} /></button>}
+        {!simpleChat && <button className={`small ghost ${ui.sidebarHidden ? 'active' : ''}`} onClick={() => ui.setSidebarHidden(!ui.sidebarHidden)} title={ui.sidebarHidden ? t('chat.showSidebar') : t('chat.hideSidebar')} aria-label={ui.sidebarHidden ? t('chat.showSidebar') : t('chat.hideSidebar')}><Icon name="panelLeft" size={15} /></button>}
+        {!simpleChat && <button className="small ghost" onClick={regenLast} disabled={streaming} title={t('chat.regenLast')} aria-label={t('chat.regenLast')}><Icon name="refresh" size={15} /></button>}
 
         <div className="comp-menu-wrap">
           <button className="small ghost" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen}
@@ -1888,7 +1921,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
         onDrop={handleDrop}
       >
         {messages.length === 0 && !streaming && (
-          <div className="chat-empty">
+          <div className={`chat-empty ${simpleChat ? 'is-simple' : ''}`}>
             <div className="ce-ic"><Icon name="sparkle" size={20} /></div>
             <div className="ce-title">{t('chat.emptyTitle')}</div>
             <div className="ce-sub">{t('chat.emptySub')}</div>
@@ -1937,7 +1970,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
             thinkMs={thinkDurationsRef.current[m.id]}
             variant={m.role === 'user' ? tx.userVersions.get(m.id) : tx.aiVersions.get(m.id)}
             onPickVariant={m.role === 'user' ? pickUserVersion : pickVariant}
-            thinkingDisplay={settings.thinkingDisplay} />
+            thinkingDisplay={settings.thinkingDisplay}
+            showSlop={chatAgentOn} />
         ))}
         <StreamingBubble
           streaming={streaming}
@@ -2022,6 +2056,8 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
         thinkLevelMode={activeThinkLevel}
         maxThinkBudget={maxThinkBudget}
         webSearchOn={webSearchActive}
+        deslopOn={deslopOn}
+        onToggleDeslop={toggleDeslop}
         onToggleWebSearch={(v) => {
           // Web is a category now. Turning it on from its shortcut also opts
           // this desk into tool calling, matching the old behaviour.
@@ -2057,6 +2093,7 @@ export function ChatView({ workspace = 'chat' }: { workspace?: 'chat' | 'agent' 
         chatSkillsOff={parseSkillsOff(chat?.skills_off)}
         onToggleSkill={toggleChatSkill}
         chatId={chat?.id || null}
+        simple={simpleChat}
         attachments={attachments}
         onRemoveAttachment={removeAttachment}
         onAttachClick={async () => {

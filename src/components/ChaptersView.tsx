@@ -45,29 +45,43 @@ function SceneBoard({ chapterId }: { chapterId: string }) {
   }
 
   return (
-    <div className="card" style={{ margin: 0, padding: 12 }}>
-      <div className="row" style={{ marginBottom: 8 }}>
-        <label style={{ margin: 0, flex: 1 }}>🎬 {t('chapters.scenes')}</label>
+    <div className="scene-board">
+      <div className="row scene-board-head">
+        <label>🎬 {t('chapters.scenes')}</label>
         <button className="small" onClick={add}><Icon name="plus" size={13} /> {t('chapters.scene')}</button>
       </div>
       {scenes.length === 0 && <div className="hint">{t('chapters.scenesHint')}</div>}
       {scenes.map((sc, i) => (
         <div key={sc.id} className="scene-card">
-          <div className="scene-head" onClick={() => setOpenId(openId === sc.id ? null : sc.id)}>
+          <div
+            className="scene-head"
+            role="button"
+            tabIndex={0}
+            aria-expanded={openId === sc.id}
+            onClick={() => setOpenId(openId === sc.id ? null : sc.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setOpenId(openId === sc.id ? null : sc.id);
+              }
+            }}
+          >
             <span className="scene-idx">{i + 1}</span>
-            <span style={{ flex: 1 }}>{sc.title}</span>
-            <button className="small ghost" onClick={(e) => { e.stopPropagation(); remove(sc.id); }}><Icon name="trash" size={13} /></button>
+            <span className="scene-title">{sc.title}</span>
+            <button className="small ghost" aria-label={t('chapters.delete')} onClick={(e) => { e.stopPropagation(); remove(sc.id); }}><Icon name="trash" size={13} /></button>
           </div>
           {openId === sc.id && (
             <div className="scene-body">
               <input
                 value={sc.title}
+                aria-label={t('writing.chapterTitleLabel')}
                 onChange={(e) => setScenes((ss) => ss.map((x) => (x.id === sc.id ? { ...x, title: e.target.value } : x)))}
                 onBlur={(e) => patch(sc.id, { title: e.target.value })}
               />
               <textarea
                 rows={3}
                 value={sc.summary}
+                aria-label={t('chapters.sceneSummary')}
                 placeholder={t('chapters.sceneSummary')}
                 onChange={(e) => setScenes((ss) => ss.map((x) => (x.id === sc.id ? { ...x, summary: e.target.value } : x)))}
                 onBlur={(e) => patch(sc.id, { summary: e.target.value })}
@@ -99,19 +113,21 @@ function ChapterProgress({ rows, totalWords }: { rows: Chapter[]; totalWords: nu
   const avg = Math.round(totalWords / rows.length);
   return (
     <div className="story-progress chapter-progress">
-      <div className="sp-head">
-        <span>{t('chapters.title')}</span>
-        <span className="sp-pct">{pct}% {t('chapters.done').toLowerCase()}</span>
-      </div>
-      <div className="sp-bar">
-        <span style={{ width: `${Math.max(pct, 2)}%` }} />
+      <div className="cp-main">
+        <div className="sp-head">
+          <span>{t('chapters.title')}</span>
+          <span className="sp-pct">{pct}% {t('chapters.done').toLowerCase()}</span>
+        </div>
+        <div className="sp-bar">
+          <span style={{ width: `${Math.max(pct, 2)}%` }} />
+        </div>
       </div>
       <div className="sp-chips">
-        <span className="sp-chip">{t('chapters.draft')} <b>{draft}</b></span>
-        <span className="sp-chip">{t('chapters.revising')} <b>{revising}</b></span>
-        <span className="sp-chip">{t('chapters.done')} <b>{done}</b></span>
-        <span className="sp-chip">{t('chapters.words')} <b>{totalWords.toLocaleString()}</b></span>
-        <span className="sp-chip" title={t('chapters.words')}>Ø <b>{avg.toLocaleString()}</b> {t('chapters.words')}</span>
+        <span className="sp-chip is-draft">{t('chapters.draft')} <b>{draft}</b></span>
+        <span className="sp-chip is-revising">{t('chapters.revising')} <b>{revising}</b></span>
+        <span className="sp-chip is-done">{t('chapters.done')} <b>{done}</b></span>
+        <span className="sp-chip is-words">{t('chapters.words')} <b>{totalWords.toLocaleString()}</b></span>
+        <span className="sp-chip is-avg" title={t('chapters.words')}>Ø <b>{avg.toLocaleString()}</b> {t('chapters.words')}</span>
       </div>
     </div>
   );
@@ -336,45 +352,68 @@ export function ChaptersView() {
   }
 
   return (
-    <div className="page">
-      <div className="chapters-page-head">
-        <h1 style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="book" size={18} /> {t('chapters.title')}</h1>
-        <button
-          className="small ghost"
-          onClick={() => { void openProjectTimeline(); }}
-          disabled={!scoped.length}
-          title={t('revision.openHint')}
-        >
-          <Icon name="clock" size={13} /> {t('revision.open')}
-        </button>
-      </div>
-      <div className="subtitle">
-        {t('chapters.sub')}
-        {project ? <> — <b>{project.name}</b></> : <> — <i>no project selected</i></>}
-        {' · '}{scoped.length} {t('chapters.title').toLowerCase()} · {doneCount} {t('chapters.done').toLowerCase()} · {totalProjectWords.toLocaleString()} {t('chapters.words')}
-      </div>
+    <div className="page chapters-page">
+      <header className="chapters-page-head desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="book" size={18} /></span>
+            <span>{t('chapters.title')}</span>
+            {project
+              ? <span className="chapters-project-pill">{project.name}</span>
+              : <span className="chapters-project-pill is-empty">{t('story.noProject')}</span>}
+          </h1>
+          <p className="desk-sub">
+            {t('chapters.sub')}
+            {' · '}{scoped.length} {t('chapters.title').toLowerCase()} · {doneCount} {t('chapters.done').toLowerCase()} · {totalProjectWords.toLocaleString()} {t('chapters.words')}
+          </p>
+        </div>
+        <div className="desk-actions">
+          <button
+            className="small ghost"
+            onClick={() => { void openProjectTimeline(); }}
+            disabled={!scoped.length}
+            title={t('revision.openHint')}
+          >
+            <Icon name="clock" size={13} /> {t('revision.open')}
+          </button>
+        </div>
+      </header>
       <ProjectPickerBar />
       <ChapterProgress rows={scoped} totalWords={totalProjectWords} />
       <div className="chapters-layout">
-        <div className="chapter-list">
-          <div style={{ padding: 8 }}>
-            <button className="primary" style={{ width: '100%' }} onClick={create}><Icon name="plus" size={14} /> {t('chapters.new')}</button>
+        <aside className="chapter-list" aria-label={t('chapters.title')}>
+          <div className="chapter-list-new">
+            <button className="primary" onClick={create}><Icon name="plus" size={14} /> {t('chapters.new')}</button>
           </div>
-          {scoped.length === 0 && <div className="empty-state" style={{ padding: 20 }}><span>{t('chapters.nothing')}</span></div>}
+          {scoped.length === 0 && <div className="empty-state chapter-list-empty"><span>{t('chapters.nothing')}</span></div>}
           {scoped.map((c, i) => (
             <div
               key={c.id}
+              role="button"
+              tabIndex={0}
+              aria-current={c.id === selectedId ? 'true' : undefined}
               className={`chapter-item ${c.id === selectedId ? 'active' : ''}`}
-              onClick={() => selectChapter(c.id)}
+              onClick={() => { void selectChapter(c.id); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  void selectChapter(c.id);
+                }
+              }}
               draggable
               onDragStart={(ev) => {
                 ev.dataTransfer.setData('application/x-openplot-chapter', JSON.stringify({ id: c.id }));
                 ev.dataTransfer.effectAllowed = 'copy';
               }}
             >
-              <span className="t">{c.title}</span>
-              <span className="badge">{wordCount(c.content).toLocaleString()}w</span>
-              <span className={`badge ${c.status}`}>{t('chapters.' + c.status)}</span>
+              <span className="chapter-mark" aria-hidden="true">{i + 1}</span>
+              <span className="chapter-copy">
+                <span className="t">{c.title}</span>
+                <span className="chapter-meta">
+                  <span className="badge">{wordCount(c.content).toLocaleString()}w</span>
+                  <span className={`badge ${c.status}`}>{t('chapters.' + c.status)}</span>
+                </span>
+              </span>
               <span className="reorder" onClick={(e) => e.stopPropagation()}>
                 <button
                   className="small ghost"
@@ -397,20 +436,30 @@ export function ChaptersView() {
               </span>
             </div>
           ))}
-        </div>
-        <div className="chapter-editor">
+        </aside>
+        <section className="chapter-editor">
           {!selected || !draft ? (
             <EmptyState
               className="chapter-empty"
               icon="book"
               title={t('empty.chaptersTitle')}
               description={t('empty.chaptersSub')}
+              actions={[{ label: t('chapters.new'), icon: 'plus', onClick: () => { void create(); } }]}
             />
           ) : (
             <>
               <div className="head">
-                <input value={draft.title} onChange={(e) => { setDraft({ ...draft, title: e.target.value }); setDirty(true); }} />
-                <select value={draft.status} onChange={(e) => { setDraft({ ...draft, status: e.target.value as Chapter['status'] }); setDirty(true); }}>
+                <input
+                  value={draft.title}
+                  aria-label={t('writing.chapterTitleLabel')}
+                  placeholder={t('writing.chapterTitleLabel')}
+                  onChange={(e) => { setDraft({ ...draft, title: e.target.value }); setDirty(true); }}
+                />
+                <select
+                  value={draft.status}
+                  aria-label={t('chapters.status')}
+                  onChange={(e) => { setDraft({ ...draft, status: e.target.value as Chapter['status'] }); setDirty(true); }}
+                >
                   <option value="draft">{t('chapters.draft')}</option>
                   <option value="revising">{t('chapters.revising')}</option>
                   <option value="done">{t('chapters.done')}</option>
@@ -422,12 +471,13 @@ export function ChaptersView() {
               </div>
               <textarea
                 value={draft.content}
+                aria-label={t('story.content')}
                 onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setDirty(true); }}
                 placeholder="Once upon a time…"
-                style={{ flex: showScenes ? '0 0 auto' : 1, minHeight: showScenes ? 200 : 300 }}
+                className={showScenes ? 'has-scenes' : ''}
               />
               {showScenes && <SceneBoard chapterId={selected.id} />}
-              <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              <div className="row chapter-ai-row">
                 <button className="ghost" onClick={() => aiAction('continue')}><Icon name="quill" size={14} /> {t('chapters.extend')}</button>
                 <button className="ghost" onClick={() => aiAction('critique')}><Icon name="search" size={14} /> {t('chapters.critique')}</button>
                 <button className="ghost" onClick={() => aiAction('beat')}><Icon name="scroll" size={14} /> {t('chapters.beats')}</button>
@@ -439,7 +489,7 @@ export function ChaptersView() {
               </div>
             </>
           )}
-        </div>
+        </section>
       </div>
       {timelineChapterId && (
         <RevisionTimeline

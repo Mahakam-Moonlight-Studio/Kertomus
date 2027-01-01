@@ -204,6 +204,23 @@
 
 /* ===== New composer (composer2) ===== */
 .composer2 { flex-shrink: 0; padding: 0 16px 10px; position: relative; }
+/* Simple Chat home: keep the message box, project, model and send action only. */
+.composer2.is-simple { padding-bottom: 12px; }
+.composer2.is-simple .comp-box {
+  padding: 12px 14px 10px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.composer2.is-simple .comp-box textarea { font-size: 14px; line-height: 1.55; }
+.composer2.is-simple .comp-toolbar { margin-top: 8px; }
+.composer2.is-simple .comp-left .round-btn { width: 32px; height: 32px; }
+.composer2.is-simple .comp-hints { padding-top: 7px; }
+.composer2.is-simple .comp-right .model-btn {
+  padding: 6px 10px; max-width: min(320px, 46vw);
+  border: 1px solid var(--border); border-radius: 9px; background: var(--bg-panel-2);
+}
+.composer2.is-simple .comp-right .model-btn:hover { border-color: var(--accent); background: var(--bg-hover); }
+.composer2.is-simple .proj-chip.ghosted { padding: 5px 11px; font-size: 12px; }
 .proj-chip-row { position: relative; margin-bottom: 8px; }
 .proj-chip {
   display: inline-flex; align-items: center; gap: 7px;

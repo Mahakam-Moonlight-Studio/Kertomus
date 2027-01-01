@@ -150,13 +150,16 @@ export function StatsView() {
     : '—';
 
   return (
-    <div className="page">
+    <div className="page stats-page">
       <div className="page-narrow">
-        <header className="stats-head">
-          <div className="stats-heading">
+        <header className="stats-head desk-head">
+          <div className="desk-head-main stats-heading">
             <span className="stats-kicker"><Icon name="quill" size={12} /> {t('stats.heroKicker')}</span>
-            <h1>{t('stats.title')}</h1>
-            <div className="subtitle">{t('stats.sub')}</div>
+            <h1 className="desk-title">
+              <span className="desk-title-icon" aria-hidden="true"><Icon name="quill" size={18} /></span>
+              <span>{t('stats.title')}</span>
+            </h1>
+            <p className="desk-sub">{t('stats.sub')}</p>
           </div>
           <div className="stats-now" aria-label={t('stats.totalWords')}>
             <span className="stats-now-label">{t('stats.totalWords')}</span>
@@ -173,7 +176,7 @@ export function StatsView() {
 
         <div className="stats-grid">
           <div className="card stat-card goal-card">
-            <div className="goal-ring" style={{ ['--goal-pct' as any]: `${goalPct}%` }} aria-label={`${t('stats.dailyGoal')}: ${goalPct}%`}>
+            <div className="goal-ring" style={{ '--goal-pct': `${goalPct}%` } as React.CSSProperties} aria-label={`${t('stats.dailyGoal')}: ${goalPct}%`}>
               <span>{goal > 0 ? `${goalPct}%` : '—'}</span>
               <small>{t('stats.today')}</small>
             </div>
@@ -184,7 +187,7 @@ export function StatsView() {
                 <span>{goal > 0 ? `/ ${goal.toLocaleString()} ${t('stats.wordsUnit')}` : t('stats.noGoal')}</span>
               </div>
               <div className="goal-controls">
-                <select value={goalPid || ''} onChange={(e) => setGoalProjectId(e.target.value || null)} aria-label="Project">
+                <select value={goalPid || ''} onChange={(e) => setGoalProjectId(e.target.value || null)} aria-label={t('app.projects')}>
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
                 <input
@@ -217,20 +220,30 @@ export function StatsView() {
               <span>{t('stats.more')}</span>
             </div>
           </div>
-          <div className="heatmap-wrap">
-            <div className="heatmap-days" aria-hidden="true"><span>{weekdayShort(0)}</span><span>{weekdayShort(2)}</span><span>{weekdayShort(4)}</span></div>
-            <div className="heatmap" role="img" aria-label={t('stats.activity')}>
-              {heatCells.map((c) => (
-                <div key={c.key} className={`hm hm-${heatLevel(c.delta)}`} title={`${fmtDate(c.key)}: ${c.delta.toLocaleString()} ${t('stats.wordsUnit')}`} />
-              ))}
+          <div className="heatmap-body">
+            <div className="heatmap-wrap">
+              <div className="heatmap-days" aria-hidden="true"><span>{weekdayShort(0)}</span><span>{weekdayShort(2)}</span><span>{weekdayShort(4)}</span></div>
+              <div className="heatmap" role="img" aria-label={t('stats.activity')}>
+                {heatCells.map((c) => (
+                  <div key={c.key} className={`hm hm-${heatLevel(c.delta)}`} title={`${fmtDate(c.key)}: ${c.delta.toLocaleString()} ${t('stats.wordsUnit')}`} />
+                ))}
+              </div>
+            </div>
+            <div className="heatmap-totals">
+              <div className="heatmap-total">
+                <span className="ht-label"><Icon name="folder" size={13} /> {t('app.projects')}</span>
+                <b>{projects.length.toLocaleString()}</b>
+              </div>
+              <div className="heatmap-total">
+                <span className="ht-label"><Icon name="book" size={13} /> {t('app.chapters')}</span>
+                <b>{chapters.length.toLocaleString()}</b>
+              </div>
+              <div className="heatmap-total">
+                <span className="ht-label"><Icon name="quill" size={13} /> {t('stats.totalWords')}</span>
+                <b>{totalWords.toLocaleString()}</b>
+              </div>
             </div>
           </div>
-        </div>
-
-        <div className="stats-grid three">
-          <StatCard icon="folder" label={t('app.projects')} value={projects.length} />
-          <StatCard icon="book" label={t('app.chapters')} value={chapters.length} />
-          <StatCard icon="quill" label={t('stats.totalWords')} value={totalWords.toLocaleString()} />
         </div>
 
         <div className="card project-progress-card">
@@ -269,10 +282,11 @@ export function StatsView() {
         </div>
 
         <div className="card ms-card">
-          <div className="ms-head">
-            <h3 style={{ margin: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Icon name="search" size={15} /> {t('stats.check')}
-            </h3>
+          <div className="ms-head stats-card-head">
+            <div className="ms-head-copy">
+              <h3><Icon name="search" size={15} /> {t('stats.check')}</h3>
+              <div className="hint">{t('stats.checkDesc')}</div>
+            </div>
             <select
               value={checkPid || ''}
               onChange={(e) => setCheckProjectId(e.target.value || null)}
@@ -281,7 +295,6 @@ export function StatsView() {
               {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </div>
-          <div className="hint" style={{ margin: '6px 0 12px' }}>{t('stats.checkDesc')}</div>
 
           {!checkChapters.length ? (
             <div className="hint">{t('stats.checkEmpty')}</div>
@@ -396,17 +409,21 @@ export function StatsView() {
           )}
         </div>
 
-        <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, flex: 1 }}>{t('stats.storyArc')}</h3>
-            <select value={arcPid || ''} onChange={(e) => setArcProjectId(e.target.value || null)} aria-label="Project">
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-            <button className="primary" onClick={aiAnalyze} disabled={!arcChapters.length}>
-              <Icon name="bolt" size={14} /> {t('stats.aiAnalyze')}
-            </button>
+        <div className="card arc-card">
+          <div className="stats-card-head">
+            <div>
+              <h3>{t('stats.storyArc')}</h3>
+              <div className="hint">{t('stats.storyArcDesc')}</div>
+            </div>
+            <div className="arc-actions">
+              <select value={arcPid || ''} onChange={(e) => setArcProjectId(e.target.value || null)} aria-label={t('app.projects')}>
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <button className="primary" onClick={aiAnalyze} disabled={!arcChapters.length}>
+                <Icon name="bolt" size={14} /> {t('stats.aiAnalyze')}
+              </button>
+            </div>
           </div>
-          <div className="hint" style={{ margin: '6px 0 12px' }}>{t('stats.storyArcDesc')}</div>
 
           {arcChapters.length > 0 && (
             <div className="arc-bars">
@@ -441,7 +458,7 @@ export function StatsView() {
           )}
         </div>
 
-        <div className="hint" style={{ textAlign: 'center', marginBottom: 30 }}>{t('stats.autoNote')}</div>
+        <div className="hint stats-auto-note">{t('stats.autoNote')}</div>
       </div>
     </div>
   );

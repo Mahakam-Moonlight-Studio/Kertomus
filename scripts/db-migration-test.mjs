@@ -150,7 +150,20 @@ const backups = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.bak'));
   const dir = dirFor('fresh');
   const file = path.join(dir, 'fresh.db');
   await initDb(dir, 'fresh.db');
-  check('fresh: schema version stamped', getSchemaVersion() === SCHEMA_VERSION && SCHEMA_VERSION === 20, `got ${getSchemaVersion()}`);
+  check('fresh: schema version stamped', getSchemaVersion() === SCHEMA_VERSION && SCHEMA_VERSION === 21, `got ${getSchemaVersion()}`);
+  check('fresh: model_combos table exists', inspect(file).tables.includes('model_combos'));
+  const savedCombo = db('saveCombo', {
+    name: 'Fast first', strategy: 'roundrobin',
+    models: [{ providerId: 'p1', model: 'm1' }, { providerId: 'p1', model: 'm1' }, { providerId: 'p2', model: 'm2' }]
+  });
+  check('fresh: combo saves and normalizes duplicate entries',
+    savedCombo.strategy === 'roundrobin' && savedCombo.models.length === 2 && db('listCombos').some((c) => c.id === savedCombo.id),
+    JSON.stringify(savedCombo));
+  db('saveCombo', { id: savedCombo.id, name: 'Renamed combo', strategy: 'fallback', models: savedCombo.models });
+  const updatedCombo = db('listCombos').find((c) => c.id === savedCombo.id);
+  check('fresh: combo updates in place', db('listCombos').length === 1 && updatedCombo?.name === 'Renamed combo' && updatedCombo?.strategy === 'fallback');
+  db('deleteCombo', { id: savedCombo.id });
+  check('fresh: combo deletes', db('listCombos').length === 0);
   check('fresh: library header reader agrees', readSchemaVersionFile(file) === SCHEMA_VERSION, String(readSchemaVersionFile(file)));
   check('fresh: no backup is created', !fs.existsSync(`${file}.v0.bak`));
   check('fresh: chat file table and stats exist', db('dbStats').chatFiles === 0 && db('dbStats').chatFileBytes === 0);

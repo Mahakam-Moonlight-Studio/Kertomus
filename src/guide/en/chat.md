@@ -6,6 +6,9 @@ order: 2
 
 # Chat basics
 
+## Simple by default
+Chat starts in simple mode: the header keeps the title, model and chat menu, and the composer keeps the message box, project attach, model picker and send action. Turn on **Advance mode** in [[settings:general]] to show tools, web research, working modes, thinking, skills, the reply style picker and the extra header and add-panel controls.
+
 ## Sending
 - `Enter` sends; `Shift+Enter` inserts a newline.
 - The composer grows to about eight lines, then scrolls.

@@ -51,7 +51,6 @@ function ModelTagList({ provider, onRemove, onVerify }: {
 
 function KeyValidation({ provider, onBefore }: { provider: Provider; onBefore?: () => Promise<boolean> }) {
   const t = useT();
-  const ui = useUi();
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string; method: string } | null>(null);
 
@@ -108,6 +107,21 @@ function VerifyFailures({ providerId }: { providerId: string }) {
   );
 }
 
+function hostOf(raw: string): string {
+  try {
+    return new URL(raw.includes('://') ? raw : `https://${raw}`).host.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function presetInitials(name: string): string {
+  const words = name.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '?';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
 export function ProvidersSection() {
   const t = useT();
   const ui = useUi();
@@ -117,6 +131,9 @@ export function ProvidersSection() {
   const [manualModel, setManualModel] = useState<Record<string, string>>({});
   const [presets, setPresets] = useState<ProviderPreset[]>([]);
   const [selectedPreset, setSelectedPreset] = useState('');
+  const [query, setQuery] = useState('');
+  const results = useVerifyStore((s) => s.results);
+  const verifying = useVerifyStore((s) => s.verifying);
 
   useEffect(() => setList((cur) => providers.map((p) => {
     const local = cur.find((x) => x.id === p.id);
@@ -140,13 +157,13 @@ export function ProvidersSection() {
     window.inkwell.providerPresets().then((r) => setPresets(r.data || [])).catch(() => {});
   }, []);
 
-  async function add() {
+  async function addCustom(kind: 'openai' | 'anthropic') {
     await dbCall('createProvider', {
-      name: 'New provider',
-      baseUrl: 'https://api.openai.com/v1',
+      name: kind === 'anthropic' ? 'Anthropic-compatible' : 'OpenAI-compatible',
+      baseUrl: kind === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1',
       apiKey: '',
       models: [],
-      kind: 'auto',
+      kind,
       local: false
     });
     await useData.getState().load();
@@ -194,8 +211,7 @@ export function ProvidersSection() {
     ui.toast(t('toast.deleted'), 'ok');
   }
 
-  async function addPreset() {
-    const pr = presets.find((x) => x.id === selectedPreset);
+  async function addPreset(pr: ProviderPreset | undefined) {
     if (!pr) return;
     await dbCall('createProvider', {
       name: pr.name, baseUrl: pr.baseUrl, apiKey: '',
@@ -238,9 +254,6 @@ export function ProvidersSection() {
     ui.toast(t('health.resetDone'), 'ok');
   }
 
-  // Subscribe: the Verify-all button flips into a Stop button mid-sweep.
-  const verifying = useVerifyStore((s) => s.verifying);
-
   // Verify just ONE provider (reuses the same capped sweep + global Stop).
   async function verifyProvider(p: Provider) {
     const models = Array.isArray(p.models) ? p.models : [];
@@ -280,138 +293,363 @@ export function ProvidersSection() {
     setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, models: (x.models as string[]).filter((mm) => mm !== model) } : x)));
   }
 
+  function statusOf(p: Provider): { tone: 'ok' | 'bad' | 'warn' | 'off' | 'idle'; text: string } {
+    const models = Array.isArray(p.models) ? p.models : [];
+    const ok = models.filter((m) => results[`${p.id}::${m}`]?.ok).length;
+    const fail = models.filter((m) => results[`${p.id}::${m}`] && !results[`${p.id}::${m}`]?.ok).length;
+    if (!p.enabled) return { tone: 'off', text: t('providers.statusOff') };
+    if (fail) return { tone: 'bad', text: t('providers.statusFailed').replace('{n}', String(fail)) };
+    if (ok) return { tone: 'ok', text: t('providers.statusWorking').replace('{n}', String(ok)) };
+    if (models.length) return { tone: 'idle', text: t('providers.statusModels').replace('{n}', String(models.length)) };
+    return { tone: 'warn', text: t('providers.statusNoModels') };
+  }
+
+  function presetAdded(pr: ProviderPreset): boolean {
+    const host = hostOf(pr.baseUrl);
+    return !!host && providers.some((p) => hostOf(p.baseUrl) === host);
+  }
+
+  const q = query.trim().toLowerCase();
+  const filteredProviders = q
+    ? list.filter((p) =>
+        [p.name, p.baseUrl, (p as any).kind || '', p.local ? 'local' : '', ...(Array.isArray(p.models) ? p.models : [])]
+          .join(' ')
+          .toLowerCase()
+          .includes(q))
+    : list;
+  const filteredPresets = q
+    ? presets.filter((pr) =>
+        [pr.name, pr.baseUrl, ...pr.models.map((m) => m.id)].join(' ').toLowerCase().includes(q))
+    : presets;
+  const apiPresets = filteredPresets.filter((pr) => pr.needsKey);
+  const localPresets = filteredPresets.filter((pr) => !pr.needsKey);
+  const selectedPresetObj = presets.find((x) => x.id === selectedPreset);
+
+  function renderPresetGroup(title: string, group: ProviderPreset[]) {
+    if (!group.length) return null;
+    return (
+      <div className="provider-preset-group">
+        <h3 className="provider-group-title">
+          {title} <span className="desk-count">{group.length}</span>
+        </h3>
+        <div className="preset-grid">
+          {group.map((pr) => {
+            const added = presetAdded(pr);
+            return (
+              <button
+                type="button"
+                key={pr.id}
+                className={`preset-card ${added ? 'is-added' : ''}`}
+                onClick={() => { void addPreset(pr); }}
+                title={pr.baseUrl}
+                aria-label={`${added ? t('providers.added') : t('providers.add')}: ${pr.name}`}
+              >
+                <span className="preset-logo" aria-hidden="true">{presetInitials(pr.name)}</span>
+                <span className="preset-copy">
+                  <b>{pr.name}</b>
+                  <span className="preset-meta">
+                    {pr.kind === 'anthropic' ? 'Anthropic' : 'OpenAI'}
+                    {' · '}
+                    {t('providers.statusModels').replace('{n}', String(pr.models.length))}
+                  </span>
+                </span>
+                <span className={`preset-badge ${added ? 'added' : ''}`}>
+                  <Icon name={added ? 'check' : 'plus'} size={11} />
+                  {added ? t('providers.added') : t('providers.add')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div>
-      <h1>{t('settings.providers')}</h1>
-      <div className="subtitle">{t('providers.sub')}</div>
+    <div className="providers-page desk-page">
+      <header className="desk-head">
+        <div className="desk-head-main">
+          <h1 className="desk-title">
+            <span className="desk-title-icon" aria-hidden="true"><Icon name="plug" size={18} /></span>
+            <span>{t('settings.providers')}</span>
+            <span className="desk-count">{list.length}</span>
+          </h1>
+          <p className="desk-sub">{t('providers.sub')}</p>
+        </div>
+        <div className="desk-actions providers-head-actions">
+          <div className="providers-search">
+            <Icon name="search" size={13} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('providers.search')}
+              aria-label={t('providers.search')}
+            />
+            {query && (
+              <button type="button" className="small ghost" onClick={() => setQuery('')} aria-label={t('confirm.cancel')}>
+                <Icon name="x" size={12} />
+              </button>
+            )}
+          </div>
+          <button type="button" className="primary" id="set-provider-add-custom" onClick={() => { void addCustom('openai'); }}>
+            <Icon name="plus" size={14} /> {t('providers.addOpenAi')}
+          </button>
+          <button type="button" className="ghost" onClick={() => { void addCustom('anthropic'); }}>
+            <Icon name="plus" size={14} /> {t('providers.addAnthropic')}
+          </button>
+        </div>
+      </header>
 
       {/* Guided path: preset → key → test → default model → verify. */}
       <SmartSetupCard />
 
-      <div className="card">
-        <h3>{t('providers.presets')}</h3>
-        <div className="row" style={{ marginBottom: 8 }} id="set-provider-preset">
-          <select value={selectedPreset} onChange={(e) => setSelectedPreset(e.target.value)}>
-            <option value="">— {t('providers.presets')} —</option>
-            {presets.map((pr) => (
-              <option key={pr.id} value={pr.id}>{pr.name}</option>
-            ))}
-          </select>
-          <button className="primary" id="set-provider-add" disabled={!selectedPreset} onClick={addPreset}><Icon name="plus" size={14} /> {t('providers.add')}</button>
-          <button onClick={refreshPresets} title={t('providers.refreshHint')}><Icon name="refresh" size={14} /> {t('providers.refresh')}</button>
-        </div>
-        {presets.find((x) => x.id === selectedPreset) && (
-          <div className="model-tags">
-            {presets.find((x) => x.id === selectedPreset)!.models.map((m) => (
-              <span key={m.id} className="model-tag" title={m.note}>{m.id}</span>
-            ))}
+      <section className="desk-panel provider-gallery" aria-labelledby="provider-gallery-title">
+        <div className="desk-panel-head">
+          <div className="desk-panel-heading">
+            <span className="desk-panel-icon" aria-hidden="true"><Icon name="server" size={15} /></span>
+            <div>
+              <h2 className="desk-panel-title" id="provider-gallery-title">
+                {t('providers.gallery')} <span className="desk-count">{presets.length}</span>
+              </h2>
+              <p className="desk-panel-hint">{t('providers.galleryHint')}</p>
+            </div>
           </div>
-        )}
-        <div className="hint">{t('providers.presetsHint')}</div>
-      </div>
-
-      {list.map((p) => (
-        <div className="provider-card" key={p.id}>
-          <div className="head">
-            <input type="checkbox" checked={!!p.enabled} onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, enabled: e.target.checked } : x)))} title={t('providers.enabled')} />
-            <input
-              style={{ flex: 1 }}
-              value={p.name}
-              onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
-            />
-            <button className="small" onClick={() => test(p)}>{t('providers.test')}</button>
-            <button className="small" onClick={() => verifyProvider(p)} disabled={verifying}
-              title={t('providers.verifyOneHint')} aria-label={t('providers.verifyOne')}>
-              <Icon name="bolt" size={13} />
+          <div className="desk-panel-actions">
+            <button type="button" className="small ghost" onClick={() => { void refreshPresets(); }} title={t('providers.refreshHint')}>
+              <Icon name="refresh" size={13} /> {t('providers.refresh')}
             </button>
-            <button className="small danger" onClick={() => remove(p.id)}><Icon name="trash" size={13} /></button>
-          </div>
-          <div className={`provider-lane ${p.local ? 'is-local' : 'is-api'}`} data-testid="provider-lane" title={t('providers.laneHint')}>
-            <span className="pl-label">{t('providers.promptLane')}</span>
-            <span className="pl-value">
-              <Icon name={p.local ? 'cpu' : 'bolt'} size={11} />
-              {p.local ? t('providers.laneLocal') : t('providers.laneApi')}
-            </span>
-          </div>
-          <div className="grid">
-            <div>
-              <label>{t('providers.baseUrl')}</label>
-              <input value={p.baseUrl} onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, baseUrl: e.target.value } : x)))} />
-            </div>
-            <div>
-              <label>{t('providers.apiKey')}</label>
-              <input
-                type="password"
-                value={p.apiKey}
-                placeholder={p.hasKey ? '•••••••• saved' : ''}
-                autoComplete="off"
-                onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, apiKey: e.target.value } : x)))}
-              />
-              {p.hasKey && !p.apiKey && <div className="hint">{t('providers.keyStored')}</div>}
-            </div>
-            <div className="full">
-              <label>{t('providers.kind')}</label>
-              <select value={(p as any).kind || 'auto'} onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, kind: e.target.value as Provider['kind'] } : x)))}>
-                <option value="auto">{t('providers.kind.auto')}</option>
-                <option value="openai">{t('providers.kind.openai')}</option>
-                <option value="anthropic">{t('providers.kind.anthropic')}</option>
-              </select>
-            </div>
-            <div className="full">
-              <label className="toggle" style={{ marginTop: 4 }}>
-                <input
-                  data-testid="provider-local"
-                  type="checkbox"
-                  checked={!!p.local}
-                  onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, local: e.target.checked } : x)))}
-                />
-                <Icon name="cpu" size={13} /> {t('providers.local')}
-              </label>
-              <div className="hint">{t('providers.localHint')}</div>
-            </div>
-          </div>
-          <KeyValidation provider={p} onBefore={() => persist(p)} />
-          {(Array.isArray(p.models) ? p.models : []).length > 0 && (
-            <ModelCapabilityCard provider={p} preferredModel={settings.defaultModel} />
-          )}
-          <label style={{ marginTop: 8 }}>{t('providers.models')}</label>
-          <ModelTagList provider={p} onRemove={removeModel} onVerify={verifyOneModel} />
-          <VerifyFailures providerId={p.id} />
-          {(Array.isArray(p.models) ? p.models : []).length > 0 && (
-            <div className="model-status-list">
-              {(Array.isArray(p.models) ? p.models : []).slice(0, 8).map((m) => (
-                <div key={m} className="model-status-row">
-                  <code>{m}</code>
-                  <ModelStatusBar providerId={p.id} model={m} />
-                </div>
-              ))}
-              <div className="hint" style={{ marginTop: 4 }}>{t('health.disclaimer')}</div>
-            </div>
-          )}
-          <div className="row" style={{ marginTop: 8 }}>
-            <input
-              placeholder={t('providers.addModel')}
-              value={manualModel[p.id] || ''}
-              onChange={(e) => setManualModel((s) => ({ ...s, [p.id]: e.target.value }))}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addManualModel(p); } }}
-            />
-            <button className="small" onClick={() => addManualModel(p)}><Icon name="plus" size={13} /></button>
-            <button className="small" data-testid="provider-save" onClick={() => persist(p)}><Icon name="check" size={13} /> {t('toast.saved')}</button>
           </div>
         </div>
-      ))}
+        <div className="desk-panel-body">
+          <div className="provider-quick-row" id="set-provider-preset">
+            <label htmlFor="provider-quick-select" className="provider-quick-label">{t('providers.presets')}</label>
+            <div className="provider-quick-controls">
+              <select
+                id="provider-quick-select"
+                value={selectedPreset}
+                onChange={(e) => setSelectedPreset(e.target.value)}
+              >
+                <option value="">— {t('providers.presets')} —</option>
+                {presets.map((pr) => (
+                  <option key={pr.id} value={pr.id}>{pr.name}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="primary"
+                id="set-provider-add"
+                disabled={!selectedPreset}
+                onClick={() => { void addPreset(selectedPresetObj); }}
+              >
+                <Icon name="plus" size={14} /> {t('providers.add')}
+              </button>
+            </div>
+          </div>
+          {selectedPresetObj && (
+            <div className="model-tags provider-quick-models">
+              {selectedPresetObj.models.map((m) => (
+                <span key={m.id} className="model-tag" title={m.note}>{m.id}</span>
+              ))}
+            </div>
+          )}
 
-      <div className="row" style={{ marginTop: 4 }}>
-        <button className="primary" onClick={add}><Icon name="plus" size={14} /> {t('providers.add')}</button>
-        {verifying ? (
-          <button className="danger" onClick={() => useVerifyStore.getState().stopVerifyAll()} title={t('providers.verifyStopHint')}>
-            <Icon name="x" size={14} /> {t('providers.verifyStop')}
-          </button>
-        ) : (
-          <button id="set-provider-verify-all" onClick={verifyAll} title={t('providers.verifyAllHint')}><Icon name="check" size={14} /> {t('providers.verifyAll')}</button>
-        )}
-        <button onClick={resetHealth} title={t('health.resetHint')}><Icon name="trash" size={14} /> {t('health.reset')}</button>
-      </div>
+          {apiPresets.length > 0 && renderPresetGroup(t('providers.group.api'), apiPresets)}
+          {localPresets.length > 0 && renderPresetGroup(t('providers.group.local'), localPresets)}
+          {presets.length > 0 && apiPresets.length === 0 && localPresets.length === 0 && (
+            <div className="desk-empty">
+              <span className="desk-empty-icon" aria-hidden="true"><Icon name="search" size={18} /></span>
+              <div className="desk-empty-copy"><span>{t('providers.noMatches')}</span></div>
+            </div>
+          )}
+          <div className="hint provider-gallery-hint">{t('providers.presetsHint')}</div>
+        </div>
+      </section>
+
+      <section className="desk-panel provider-connected-panel" aria-labelledby="provider-connected-title">
+        <div className="desk-panel-head">
+          <div className="desk-panel-heading">
+            <span className="desk-panel-icon" aria-hidden="true"><Icon name="plug" size={15} /></span>
+            <div>
+              <h2 className="desk-panel-title" id="provider-connected-title">
+                {t('providers.connected')} <span className="desk-count">{list.length}</span>
+              </h2>
+            </div>
+          </div>
+          <div className="desk-panel-actions">
+            {verifying ? (
+              <button
+                type="button"
+                className="small danger"
+                onClick={() => useVerifyStore.getState().stopVerifyAll()}
+                title={t('providers.verifyStopHint')}
+              >
+                <Icon name="x" size={13} /> {t('providers.verifyStop')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="small"
+                id="set-provider-verify-all"
+                onClick={() => { void verifyAll(); }}
+                title={t('providers.verifyAllHint')}
+              >
+                <Icon name="check" size={13} /> {t('providers.verifyAll')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="small ghost"
+              onClick={() => { void resetHealth(); }}
+              title={t('health.resetHint')}
+            >
+              <Icon name="trash" size={13} /> {t('health.reset')}
+            </button>
+          </div>
+        </div>
+        <div className="desk-panel-body provider-connected-body">
+          {list.length === 0 ? (
+            <div className="desk-empty">
+              <span className="desk-empty-icon" aria-hidden="true"><Icon name="plug" size={18} /></span>
+              <div className="desk-empty-copy">
+                <b>{t('providers.empty')}</b>
+                <span>{t('providers.galleryHint')}</span>
+              </div>
+            </div>
+          ) : filteredProviders.length === 0 ? (
+            <div className="desk-empty">
+              <span className="desk-empty-icon" aria-hidden="true"><Icon name="search" size={18} /></span>
+              <div className="desk-empty-copy"><span>{t('providers.noMatches')}</span></div>
+            </div>
+          ) : (
+            <>
+              <div className="provider-tiles">
+                {filteredProviders.map((p) => {
+                  const st = statusOf(p);
+                  const modelCount = Array.isArray(p.models) ? p.models.length : 0;
+                  return (
+                    <button
+                      type="button"
+                      key={p.id}
+                      className={`provider-tile ${p.enabled ? '' : 'is-off'}`}
+                      onClick={() => {
+                        const el = document.getElementById(`provider-card-${p.id}`);
+                        if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                      }}
+                      title={`${p.name} · ${p.baseUrl}`}
+                      aria-label={`${p.name} — ${st.text}. ${t('providers.editHint')}`}
+                    >
+                      <span className="provider-tile-logo" aria-hidden="true">{presetInitials(p.name)}</span>
+                      <span className="provider-tile-copy">
+                        <b className="provider-tile-name">{p.name}</b>
+                        <span className={`provider-status ${st.tone}`}>{st.text}</span>
+                        <span className="provider-tile-meta">
+                          {p.kind === 'anthropic' ? 'Anthropic' : p.kind === 'openai' ? 'OpenAI' : t('providers.kind.auto')}
+                          {' · '}
+                          {t('providers.statusModels').replace('{n}', String(modelCount))}
+                          {p.local ? ` · ${t('chat.localBadge')}` : ''}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="provider-editors">
+                {filteredProviders.map((p) => (
+                  <div className="provider-card" id={`provider-card-${p.id}`} key={p.id}>
+                    <div className="head">
+                      <input type="checkbox" checked={!!p.enabled} onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, enabled: e.target.checked } : x)))} title={t('providers.enabled')} />
+                      <input
+                        style={{ flex: 1 }}
+                        value={p.name}
+                        onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, name: e.target.value } : x)))}
+                      />
+                      <button className="small" onClick={() => test(p)}>{t('providers.test')}</button>
+                      <button className="small" onClick={() => verifyProvider(p)} disabled={verifying}
+                        title={t('providers.verifyOneHint')} aria-label={t('providers.verifyOne')}>
+                        <Icon name="bolt" size={13} />
+                      </button>
+                      <button className="small danger" onClick={() => remove(p.id)}><Icon name="trash" size={13} /></button>
+                    </div>
+                    <div className={`provider-lane ${p.local ? 'is-local' : 'is-api'}`} data-testid="provider-lane" title={t('providers.laneHint')}>
+                      <span className="pl-label">{t('providers.promptLane')}</span>
+                      <span className="pl-value">
+                        <Icon name={p.local ? 'cpu' : 'bolt'} size={11} />
+                        {p.local ? t('providers.laneLocal') : t('providers.laneApi')}
+                      </span>
+                    </div>
+                    <div className="grid">
+                      <div>
+                        <label>{t('providers.baseUrl')}</label>
+                        <input value={p.baseUrl} onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, baseUrl: e.target.value } : x)))} />
+                      </div>
+                      <div>
+                        <label>{t('providers.apiKey')}</label>
+                        <input
+                          type="password"
+                          value={p.apiKey}
+                          placeholder={p.hasKey ? '•••••••• saved' : ''}
+                          autoComplete="off"
+                          onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, apiKey: e.target.value } : x)))}
+                        />
+                        {p.hasKey && !p.apiKey && <div className="hint">{t('providers.keyStored')}</div>}
+                      </div>
+                      <div className="full">
+                        <label>{t('providers.kind')}</label>
+                        <select value={(p as any).kind || 'auto'} onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, kind: e.target.value as Provider['kind'] } : x)))}>
+                          <option value="auto">{t('providers.kind.auto')}</option>
+                          <option value="openai">{t('providers.kind.openai')}</option>
+                          <option value="anthropic">{t('providers.kind.anthropic')}</option>
+                        </select>
+                      </div>
+                      <div className="full">
+                        <label className="toggle" style={{ marginTop: 4 }}>
+                          <input
+                            data-testid="provider-local"
+                            type="checkbox"
+                            checked={!!p.local}
+                            onChange={(e) => setList((ls) => ls.map((x) => (x.id === p.id ? { ...x, local: e.target.checked } : x)))}
+                          />
+                          <Icon name="cpu" size={13} /> {t('providers.local')}
+                        </label>
+                        <div className="hint">{t('providers.localHint')}</div>
+                      </div>
+                    </div>
+                    <KeyValidation provider={p} onBefore={() => persist(p)} />
+                    {(Array.isArray(p.models) ? p.models : []).length > 0 && (
+                      <ModelCapabilityCard provider={p} preferredModel={settings.defaultModel} />
+                    )}
+                    <label style={{ marginTop: 8 }}>{t('providers.models')}</label>
+                    <ModelTagList provider={p} onRemove={removeModel} onVerify={verifyOneModel} />
+                    <VerifyFailures providerId={p.id} />
+                    {(Array.isArray(p.models) ? p.models : []).length > 0 && (
+                      <div className="model-status-list">
+                        {(Array.isArray(p.models) ? p.models : []).slice(0, 8).map((m) => (
+                          <div key={m} className="model-status-row">
+                            <code>{m}</code>
+                            <ModelStatusBar providerId={p.id} model={m} />
+                          </div>
+                        ))}
+                        <div className="hint" style={{ marginTop: 4 }}>{t('health.disclaimer')}</div>
+                      </div>
+                    )}
+                    <div className="row" style={{ marginTop: 8 }}>
+                      <input
+                        placeholder={t('providers.addModel')}
+                        value={manualModel[p.id] || ''}
+                        onChange={(e) => setManualModel((s) => ({ ...s, [p.id]: e.target.value }))}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addManualModel(p); } }}
+                      />
+                      <button className="small" onClick={() => addManualModel(p)}><Icon name="plus" size={13} /></button>
+                      <button className="small" data-testid="provider-save" onClick={() => persist(p)}><Icon name="check" size={13} /> {t('toast.saved')}</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

@@ -40,6 +40,7 @@ const GROUPS = {
     'file-dialogs-test.mjs', // native save/open helpers + confined E2E seam
     'library-export-test.mjs', // portable copy: whole library, no keys/approvals, live DB untouched
     'model-caps-test.mjs',   // capability inference, cache profiles, persisted registry
+    'combos-test.mjs',       // model combos: pure helpers, DB CRUD, fallback/round-robin routing
     'settings-index-test.mjs', // settings IA: groups, search, mode gating, reset defaults
     'settings-persistence-test.mjs', // saved settings survive sanitize/load (Max tokens)
     'chat-files-test.mjs',   // chat attachments: metadata, lazy read, caps, cascade cleanup
@@ -63,8 +64,12 @@ const GROUPS = {
     'docx-test.mjs',        // manuscript DOCX builder: OPC parts, presets, escaping
     'i18n-test.mjs',        // locale registry, UK spelling pass, fallbacks, placeholders
     'text-diff-test.mjs',   // word diff + bounded fallback for the Writing preview
+    'writing-desk-test.mjs', // paragraph blocks, paragraph-scoped prompts, AI editor apply/insert
+    'ai-slop-test.mjs',      // AI Slop score: rules, EQ-Bench 60/25/15 composite (FeedHive + slop-score)
+    'de-slop-test.mjs',      // De-slop engine: anti-slop guard, review-then-refactor protocol
     'revision-timeline-test.mjs', // manuscript timeline: snapshots + displaced edits, restore, scoping
     'story-import-test.mjs', // story-bible file import parser (markdown/json/csv/txt)
+    'story-graph-test.mjs', // story-bible map layout (minds-map nodes, edges, bounds)
     'story-agent-test.mjs',  // Plot Smith prompts, JSON recovery, plan → project
     'story-vault-test.mjs',  // attachments, saved plans, stats + compaction (temp DB)
     'ui-render-test.mjs',    // server-renders every main view (no display needed)

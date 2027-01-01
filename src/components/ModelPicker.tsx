@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../i18nReact';
-import type { Provider } from '../types';
+import type { ComboRow, Provider } from '../types';
 import { Popover } from './Ui';
 import { Icon } from './Icons';
 import { groupModelCount, groupModels } from '../lib/modelGroups';
 import { isLocalEndpoint } from '../lib/modelCaps';
+import { comboEntryLabel, comboModelId, comboUsable } from '../lib/combos';
 
 /**
  * One model picker for every desk. It searches as you type and keeps each
@@ -15,6 +16,8 @@ export function ModelPicker({
   providers,
   value,
   onPick,
+  combos = [],
+  onPickCombo,
   placeholder,
   triggerClassName = 'model-picker-trigger',
   triggerTitle,
@@ -44,6 +47,9 @@ export function ModelPicker({
   autoActive?: boolean;
   onAuto?: () => void;
   disabled?: boolean;
+  /** Model combos offered above the provider groups. */
+  combos?: ComboRow[];
+  onPickCombo?: (combo: ComboRow) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -54,7 +60,20 @@ export function ModelPicker({
     () => groupModels(providers, query, { enabledOnly: true }),
     [providers, query]
   );
-  const count = groupModelCount(groups);
+  const comboList = useMemo(() => {
+    if (!onPickCombo) return [];
+    const q = query.trim().toLowerCase();
+    return combos
+      .filter((combo) => comboUsable(combo, providers))
+      .filter((combo) => !q
+        || combo.name.toLowerCase().includes(q)
+        || combo.models.some((m) => `${m.providerId}/${m.model}`.toLowerCase().includes(q)));
+  }, [combos, providers, query, onPickCombo]);
+  const count = groupModelCount(groups) + comboList.length;
+  const comboValue = useMemo(
+    () => (onPickCombo ? combos.find((c) => comboModelId(c.id) === value) : undefined),
+    [combos, value, onPickCombo]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -68,7 +87,12 @@ export function ModelPicker({
     onPick(model, provider);
   }
 
-  const label = value || placeholder || t('model.choose');
+  function pickCombo(combo: ComboRow) {
+    setOpen(false);
+    onPickCombo?.(combo);
+  }
+
+  const label = comboValue?.name || value || placeholder || t('model.choose');
 
   return (
     <div className={`model-picker ${className}`.trim()}>
@@ -78,7 +102,7 @@ export function ModelPicker({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={ariaLabel || t('model.choose')}
-        title={triggerTitle || (value ? value : t('composer.noModelsTitle'))}
+        title={triggerTitle || (value ? (comboValue?.name || value) : t('composer.noModelsTitle'))}
         disabled={disabled}
       >
         <span className="mp-trigger-label">{label}</span>
@@ -97,8 +121,11 @@ export function ModelPicker({
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return;
                 e.preventDefault();
-                const hit = groups[0];
-                if (hit) pick(hit.provider, hit.models[0]);
+                if (comboList.length > 0 && groups.length === 0) pickCombo(comboList[0]);
+                else {
+                  const hit = groups[0];
+                  if (hit) pick(hit.provider, hit.models[0]);
+                }
               }}
             />
             {query && (
@@ -126,6 +153,40 @@ export function ModelPicker({
           )}
 
           <div className="mp-list" role="listbox" aria-label={t('model.choose')}>
+            {comboList.length > 0 && (
+              <section className="mp-provider mp-combos">
+                <div className="mp-provider-head">
+                  <span className="mp-dot combo" aria-hidden="true" />
+                  <span className="mp-provider-name">{t('settings.combos')}</span>
+                  <span className="mp-provider-count">{comboList.length}</span>
+                </div>
+                {comboList.map((combo) => {
+                  const isActive = value === comboModelId(combo.id);
+                  const entries = combo.models.map((m) => comboEntryLabel(m, providers)).join(' → ');
+                  return (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      key={combo.id}
+                      className={`mp-model mp-combo ${isActive ? 'active' : ''}`}
+                      onClick={() => pickCombo(combo)}
+                      title={`${combo.name} · ${entries}`}
+                    >
+                      <span className="mp-model-name mp-combo-name">
+                        <Icon name="project" size={12} />
+                        <span>{combo.name}</span>
+                        <span className="mp-combo-count">{combo.models.length}</span>
+                      </span>
+                      <span className="mp-combo-meta">
+                        {t(combo.strategy === 'roundrobin' ? 'combos.strategy.roundrobin' : 'combos.strategy.fallback')}
+                      </span>
+                      {isActive && <Icon name="check" size={13} />}
+                    </button>
+                  );
+                })}
+              </section>
+            )}
             {groups.map(({ provider, models }) => (
               <section className="mp-provider" key={provider.id}>
                 <div className="mp-provider-head">

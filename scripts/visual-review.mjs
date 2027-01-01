@@ -193,7 +193,7 @@ const PROBE = `(() => {
 })()`;
 
 (async () => {
-  const watchdog = setTimeout(() => { console.error('WATCHDOG: visual review timed out'); process.exit(2); }, 300000);
+  const watchdog = setTimeout(() => { console.error('WATCHDOG: visual review timed out'); process.exit(2); }, 360000);
   fs.mkdirSync(OUT, { recursive: true });
   const { execSync } = await import('node:child_process');
   try {
@@ -279,6 +279,16 @@ const PROBE = `(() => {
     await cdp.evalJS("window.useSettings.getState().set('defaultModel','mock-visual')");
     const proj = await cdp.evalJS(`(async()=>{return (await window.inkwell.dbCall('createProject',{name:'Harbor Lights',description:'A fog-laden port city mystery',context:'Set in 1930s Mahakam; gas lamps, river barges, quiet corruption.',format:'novel',rating:'teen'})).data;})()`);
     await cdp.evalJS(`(async()=>{await window.inkwell.dbCall('createStory',{projectId:'${proj.id}',kind:'character',title:'Sari Winata',content:'Harbor customs officer. Keeps a ledger of every lie she hears.',tags:['lead']});return 1;})()`);
+    // One entry per Bible kind, so the Story Bible page shows a populated
+    // shelf instead of its empty state in the review screenshots.
+    for (const [kind, title, content, tags] of [
+      ['world', 'The Mahakam Delta', 'A river delta of barges, fog and quiet corruption. The tide owns the schedule.', ['setting']],
+      ['location', 'Pier 7', 'Seven cranes, one working lamp, and a manifest office nobody locks.', ['harbor']],
+      ['item', 'The Ledger', 'A customs ledger whose numbers might be coordinates, not amounts.', ['clue']],
+      ['lore', 'The Fog Tax', 'An old arrangement: silence is paid in crates, and the fog keeps the receipts.', ['history']]
+    ]) {
+      await cdp.evalJS(`(async()=>{await window.inkwell.dbCall('createStory',{projectId:'${proj.id}',kind:'${kind}',title:${JSON.stringify(title)},content:${JSON.stringify(content)},tags:${JSON.stringify(tags)}});return 1;})()`);
+    }
     // Build multi-paragraph prose in Node and JSON-encode it: embedding real
     // newlines or escaped quotes in the evaluated expression is how this seed
     // used to die with a SyntaxError before any screenshot was taken.
@@ -340,9 +350,16 @@ const PROBE = `(() => {
   };
   await run('pages', async () => {
     // Home is the landing screen — capture it before any chat opens.
-    await nav('home');     await audit('home', '14-home.png');
+    await nav('home');     await sleep(4500); await audit('home', '14-home.png');
     await nav('chat');     await openPanels(); await audit('chat', '01-chat.png');
-    await nav('story');    await audit('story bible', '02-story.png');
+    await nav('story');
+    // Open the first entry so the review captures a written Bible page, not
+    // the "quiet place" empty state beside a populated list. The list is
+    // rendered a tick after navigate(), so wait for a row before clicking it.
+    await waitUntil(() => cdp.evalJS("!!document.querySelector('.story-item')"), 10000, 'story rows');
+    await cdp.evalJS("document.querySelector('.story-item').click()");
+    await sleep(500);
+    await audit('story bible', '02-story.png');
     await nav('chapters'); await audit('chapters', '03-chapters.png');
     await nav('flow');     await audit('flow', '04-flow.png');
     await nav('projects'); await audit('projects', '05-projects.png');

@@ -288,6 +288,8 @@ async function prewarmVite(base) {
       return { model: window.useSettings.getState().defaultModel, providers: window.useData.getState().providers.length };
     })()`);
     check('mock model is the default provider', setup && setup.model === 'mock-notes' && setup.providers === 1, JSON.stringify(setup));
+    const bootMode = await cdp.evalJS("window.useSettings.getState().settingsMode");
+    check('settings mode starts simple', bootMode === 'simple', String(bootMode));
 
     chatId = await cdp.evalJS(`(async()=>{
       const r = await window.inkwell.dbCall('createChat',{title:'Isolation chat',workspace:'chat'});
@@ -297,6 +299,22 @@ async function prewarmVite(base) {
     })()`);
     await waitUntil(() => cdp.evalJS("!!document.querySelector('.comp-box textarea')"), 20000, 'chat composer');
     check('chat opens with a composer', !!chatId);
+    const simpleUi = await cdp.evalJS(`(function(){
+      return {
+        composer: !!document.querySelector('.composer2.is-simple'),
+        header: !!document.querySelector('.chat-header.is-simple'),
+        modes: !!document.querySelector('.comp-modes'),
+        tools: !!document.querySelector('.tool-toggle'),
+        notes: !!document.querySelector('.chat-header .notes-link'),
+        caps: document.querySelectorAll('.chat-header .cap-dot').length
+      };
+    })()`);
+    check('home: simple mode hides tools, modes, header actions and capability dots',
+      !!simpleUi && simpleUi.composer && simpleUi.header && !simpleUi.modes && !simpleUi.tools
+      && !simpleUi.notes && simpleUi.caps === 0, JSON.stringify(simpleUi));
+    await cdp.evalJS("window.useSettings.getState().set('settingsMode','advanced')");
+    await waitUntil(() => cdp.evalJS("!!document.querySelector('.comp-modes .tool-toggle') && !!document.querySelector('.chat-header .notes-link')"), 8000, 'advanced chat controls');
+    check('advance mode reveals the chat tools, modes and header actions', true);
   });
 
   await run('tools: per-desk switch, categories and the composer menu', async () => {

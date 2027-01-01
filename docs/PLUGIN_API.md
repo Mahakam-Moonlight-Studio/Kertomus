@@ -1,6 +1,6 @@
 # Kertomus Plugin API
 
-_Applies to Kertomus 1.3.x — unchanged in 1.3.7 (2026-12-17)._
+_Applies to Kertomus 1.3.x — unchanged in 1.3.8 (2027-01-01)._
 
 Plugins are plain JavaScript files that receive a `context` object. They run in the
 Electron main process inside a function wrapper. That wrapper is a convenience

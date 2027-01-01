@@ -14,6 +14,9 @@ Every model row shows what it can do, from three sources:
 
 Chips are advisory. A model that claims no reasoning still works; the thinking control simply hides itself in `auto` mode.
 
+## Model combos
+[[settings:combos]] groups models under one name, anywhere a model can be picked. Two strategies exist: **Fallback** tries models in order and moves to the next only when an attempt fails before any text arrives; **Round Robin** rotates the starting model across requests to spread load. Combos live in Settings → AI → Combos, and the chosen model is stored as `combo:<id>`.
+
 ## Per-model tuning
 [[settings:models]] → *Edit* opens the model card: context window, output cap, temperature override, reasoning support, cache mode. Overrides are stored per `provider::model` pair.
 

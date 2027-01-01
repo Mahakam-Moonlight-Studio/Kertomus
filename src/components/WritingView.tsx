@@ -1,16 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useData, useSettings, useUi, dbCall, uid, createProjectUi } from '../store';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useData, useSettings, useUi, dbCall, createProjectUi } from '../store';
 import { Chapter, Provider, StoryEntry, StoryKind } from '../types';
 import { useMarkdown, hardenLinks } from '../markdown';
 import { useT, translate } from '../i18nReact';
 import { Icon } from './Icons';
-import { diffCounts, diffWords } from '../lib/textDiff';
-import { buildNotesBlock, buildSkillsBlock } from '../lib/prompt';
+import { buildNotesBlock } from '../lib/prompt';
+import {
+  cleanModelProse, compareWritingText, dumpActionFor, joinParagraphs,
+  paragraphIndexAtCaret, paragraphStartOffset, splitParagraphs, applyMarkdownFormat,
+  type MarkdownFormat
+} from '../lib/writingDesk';
+import { scoreAiSlop } from '../lib/aiSlop';
+import { WritingPreview } from './WritingPreview';
 import { RevisionTimeline } from './RevisionTimeline';
 import { ModelPicker } from './ModelPicker';
+import { comboModelId, enabledCombos, pickableModelIds, resolveModelSelection } from '../lib/combos';
 import { WritingHome } from './WritingHome';
 import { StoryImportModal } from './StoryImportModal';
 import { guessKindFromName, type ParsedEntry, type SourceFile } from '../lib/storyImport';
+import {
+  WritingAiChat, type WritingAiApply, type WritingAiPreview, type WritingTarget
+} from './WritingAiChat';
 
 const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
@@ -22,35 +32,30 @@ function clockText(seconds: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-type Action = 'critique' | 'rephrase' | 'expand' | 'shrink';
-
-type Pending = {
-  source: string;
-  action: Action | 'custom';
-  start: number;
-  end: number;
-  scope: 'passage' | 'chapter';
-};
-const ACTIONS: Action[] = ['critique', 'rephrase', 'expand', 'shrink'];
 const BIBLE_KINDS: StoryKind[] = ['world', 'location', 'character', 'item', 'lore'];
 
-/** What each button actually asks the model for. */
-const INSTRUCTIONS: Record<Action, string> = {
-  critique:
-    'Give a focused critique of this passage: its strengths, the three biggest problems, and one concrete fix for each. Do not rewrite the passage.',
-  rephrase:
-    'Rewrite this passage with the same meaning and information, in clearer, more natural prose. Return only the rewritten passage.',
-  expand:
-    'Expand this passage to about 1.5 times its length with concrete sensory detail, interiority and action, keeping every existing plot point. Return only the expanded passage.',
-  shrink:
-    'Cut this passage to about 60% of its length, keeping every plot point, character beat and line of dialogue that matters. Return only the shortened passage.'
-};
+type ParaBlock = { id: string; text: string };
+type CanvasKind = 'preview' | 'chapter' | 'blank' | 'agent';
 
-const SYSTEM = [
-  'You are a professional line editor for a novelist.',
-  'Work only on the passage you are given: never invent plot, characters or facts that are not in it.',
-  'Write in the language of the passage. Return plain prose with no preamble, headings or closing commentary unless the task asks for feedback.'
-].join('\n');
+const CANVAS_TABS: { id: CanvasKind; icon: 'book' | 'list' | 'pencil' | 'sparkle' }[] = [
+  { id: 'preview', icon: 'book' },
+  { id: 'chapter', icon: 'list' },
+  { id: 'blank', icon: 'pencil' },
+  { id: 'agent', icon: 'sparkle' }
+];
+
+const MARKDOWN_TOOLS: { format: MarkdownFormat; glyph?: string; icon?: 'link' }[] = [
+  { format: 'bold', glyph: 'B' },
+  { format: 'italic', glyph: 'I' },
+  { format: 'heading', glyph: 'H' },
+  { format: 'strike', glyph: 'S' },
+  { format: 'quote', glyph: '>' },
+  { format: 'ul', glyph: '•' },
+  { format: 'ol', glyph: '1.' },
+  { format: 'code', glyph: '</>' },
+  { format: 'link', icon: 'link' },
+  { format: 'hr', glyph: '—' }
+];
 
 /**
  * Writing workspace (v1.3.0): the manuscript board in the middle, the chapter
@@ -65,6 +70,7 @@ export function WritingView() {
   const chapters = useData((s) => s.chapters);
   const projects = useData((s) => s.projects);
   const providers = useData((s) => s.providers);
+  const combos = useData((s) => s.combos);
   const skills = useData((s) => s.skills);
   const notes = useData((s) => s.notes);
   const activeProjectId = useData((s) => s.activeProjectId);
@@ -76,17 +82,16 @@ export function WritingView() {
   // open instead of quietly jumping to chapter one.
   const [selectedId, setSelectedId] = useState<string | null>(lastWritingChapterId);
   const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
+  const [blocks, setBlocks] = useState<ParaBlock[]>([{ id: 'p-init', text: '' }]);
+  const [activeBlockId, setActiveBlockId] = useState<string | null>('p-init');
+  const [canvas, setCanvas] = useState<CanvasKind>('chapter');
+  const [rawDraft, setRawDraft] = useState('');
+  const rawRef = useRef<HTMLTextAreaElement | null>(null);
+  const [aiPreview, setAiPreview] = useState<WritingAiPreview | null>(null);
+  const [dismissedPreviewId, setDismissedPreviewId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [model, setModel] = useState<string | null>(null);
-  const [ask, setAsk] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState('');
-  const [resultLabel, setResultLabel] = useState('');
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [applied, setApplied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   // Novel switcher: a panel over the board so changing project or chapter
   // never means leaving the draft.
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -112,8 +117,18 @@ export function WritingView() {
   const [sprintEnd, setSprintEnd] = useState<number | null>(null);
   const [sprintLeft, setSprintLeft] = useState(0);
   const [sprintBase, setSprintBase] = useState(0);
-  const taRef = useRef<HTMLTextAreaElement | null>(null);
-  const reqRef = useRef<string | null>(null);
+  const blockRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
+  const nextIdRef = useRef(1);
+  const pendingFocusRef = useRef<{ id: string; caret: number } | null>(null);
+  const content = useMemo(() => joinParagraphs(blocks.map((b) => b.text)), [blocks]);
+  const blocksRef = useRef<ParaBlock[]>(blocks);
+  blocksRef.current = blocks;
+  const activeBlock = blocks.find((b) => b.id === activeBlockId) || blocks[0] || null;
+  const activeIndex = activeBlock ? blocks.findIndex((b) => b.id === activeBlock.id) : -1;
+  const aiTarget: WritingTarget | null = activeBlock
+    ? { id: activeBlock.id, index: Math.max(0, activeIndex), text: activeBlock.text }
+    : null;
+  const slop = useMemo(() => scoreAiSlop(content), [content]);
   const contentRef = useRef(content);
   useEffect(() => { contentRef.current = content; }, [content]);
 
@@ -132,10 +147,6 @@ export function WritingView() {
     () => skills.filter((s) => Number(s.enabled) === 1 && (!s.category || s.category === 'writing')),
     [skills]
   );
-  const writingSkillsBlock = useMemo(
-    () => buildSkillsBlock(writingSkills as any) || '',
-    [writingSkills]
-  );
   // Planning notes from Chat ride in the AI editor's system prompt, so a
   // revision follows the plan without the writer pasting it in again.
   const writingNotes = useMemo(
@@ -149,6 +160,61 @@ export function WritingView() {
   );
   const chaptersOf = (projectId: string) =>
     chapters.filter((c) => c.project_id === projectId).sort((a, b) => a.position - b.position);
+
+  // ---- Canvas switching: Blank/Agent share one raw textarea, split by blank lines ----
+  function syncRawToBlocks(value: string, caret: number) {
+    const parts = splitParagraphs(value);
+    const prev = blocksRef.current;
+    const next = parts.map((text, i) => ({ id: prev[i]?.id || newBlockId(), text }));
+    blocksRef.current = next;
+    setBlocks(next);
+    setRawDraft(value);
+    const idx = Math.min(next.length - 1, Math.max(0, paragraphIndexAtCaret(value, caret)));
+    if (next[idx]) setActiveBlockId(next[idx].id);
+    setDirty(true);
+  }
+
+  function switchCanvas(next: CanvasKind) {
+    if (next === canvas) return;
+    if (next === 'blank' || next === 'agent') setRawDraft(content);
+    setCanvas(next);
+  }
+
+  function handleRawChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    syncRawToBlocks(e.target.value, e.target.selectionStart ?? e.target.value.length);
+  }
+
+  function handleRawSelect(e: React.SyntheticEvent<HTMLTextAreaElement>) {
+    const el = e.currentTarget;
+    const idx = Math.min(blocksRef.current.length - 1, Math.max(0, paragraphIndexAtCaret(el.value, el.selectionStart ?? 0)));
+    const block = blocksRef.current[idx];
+    if (block && block.id !== activeBlockId) setActiveBlockId(block.id);
+  }
+
+  function formatRawMarkdown(format: MarkdownFormat) {
+    const el = rawRef.current;
+    if (!el) return;
+    const edit = applyMarkdownFormat(el.value, el.selectionStart ?? 0, el.selectionEnd ?? 0, format);
+    syncRawToBlocks(edit.value, edit.selectionStart);
+    window.setTimeout(() => {
+      const fresh = rawRef.current;
+      if (!fresh) return;
+      fresh.focus();
+      fresh.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+    }, 0);
+  }
+
+  useEffect(() => {
+    if (canvas !== 'blank' && canvas !== 'agent') return;
+    const el = rawRef.current;
+    if (!el) return;
+    const end = el.value.length;
+    el.focus();
+    el.setSelectionRange(end, end);
+    const idx = Math.min(blocksRef.current.length - 1, Math.max(0, paragraphIndexAtCaret(el.value, end)));
+    const block = blocksRef.current[idx];
+    if (block) setActiveBlockId(block.id);
+  }, [canvas]);
 
   // ---- Story bible rail ----
   const bibleScoped = useMemo(
@@ -259,32 +325,70 @@ export function WritingView() {
     if (selectedId) useData.getState().setWritingChapter(selectedId);
   }, [selectedId]);
 
+  function newBlockId(): string {
+    return 'p' + (nextIdRef.current++);
+  }
+
+  function loadBlocks(raw: string) {
+    const next = splitParagraphs(raw).map((text) => ({ id: newBlockId(), text }));
+    blocksRef.current = next;
+    setBlocks(next);
+    setRawDraft(joinParagraphs(next.map((b) => b.text)));
+    setActiveBlockId(next[0]?.id ?? null);
+    setAiPreview(null);
+    setDismissedPreviewId(null);
+    pendingFocusRef.current = null;
+  }
+
   // Load the draft only when the chapter changes. A save reloads the chapter
   // rows, and that refresh must never overwrite what is still being typed.
   useEffect(() => {
     const ch = useData.getState().chapters.find((c) => c.id === selectedId);
     setTitle(ch?.title || '');
-    setContent(ch?.content || '');
+    loadBlocks(ch?.content || '');
     setDirty(false);
-    setResult('');
-    setResultLabel('');
-    setPending(null);
-    setApplied(false);
-    setError(null);
   }, [selectedId]);
 
-  const models = useMemo(
-    () => Array.from(new Set(providers.filter((p) => p.enabled).flatMap((p) => (Array.isArray(p.models) ? p.models : [])))),
-    [providers]
-  );
+  // Keep every paragraph block as tall as its prose, even when the window or
+  // the side panels change width.
+  useEffect(() => {
+    const resize = () => {
+      blockRefs.current.forEach((el) => {
+        if (!el || !el.isConnected) return;
+        el.style.height = 'auto';
+        el.style.height = el.scrollHeight + 'px';
+      });
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [blocks, selectedId, aiPreview, focusMode]);
+
+  // A split or a new block asks for focus after React commits the new rows.
+  useEffect(() => {
+    const want = pendingFocusRef.current;
+    if (!want) return;
+    const el = blockRefs.current.get(want.id);
+    if (!el) return;
+    pendingFocusRef.current = null;
+    el.focus();
+    const pos = Math.min(want.caret, el.value.length);
+    el.setSelectionRange(pos, pos);
+  }, [blocks]);
+
+  useEffect(() => {
+    setDismissedPreviewId(null);
+  }, [aiPreview?.messageId]);
+
+  const models = useMemo(() => pickableModelIds(providers, combos), [providers, combos]);
   useEffect(() => {
     if (!models.length) return;
     if (model && models.includes(model)) return;
     setModel(settings.defaultModel && models.includes(settings.defaultModel) ? settings.defaultModel : models[0]);
   }, [models, model, settings.defaultModel]);
   const provider: Provider | null = useMemo(
-    () => providers.find((p) => p.enabled && (Array.isArray(p.models) ? p.models : []).includes(model || '')) || null,
-    [providers, model]
+    () => resolveModelSelection(model, providers, combos).provider,
+    [providers, combos, model]
   );
 
   // ---- saving ----
@@ -325,7 +429,7 @@ export function WritingView() {
     const fresh = useData.getState().chapters.find((c) => c.id === chapterId);
     if (!fresh) return;
     setTitle(fresh.title);
-    setContent(fresh.content);
+    loadBlocks(fresh.content);
     setDirty(false);
   }
 
@@ -458,15 +562,33 @@ export function WritingView() {
     if (!bibleEntry) return;
     if (!selected) { ui.toast(t('writing.noChapter'), 'error'); return; }
     const token = `[[${bibleEntry.title}]]`;
-    const el = taRef.current;
-    const start = el?.selectionStart ?? content.length;
-    const end = el?.selectionEnd ?? content.length;
-    const next = content.slice(0, start) + token + content.slice(end);
-    setContent(next);
+    if (canvas === 'blank' || canvas === 'agent') {
+      const el = rawRef.current;
+      const start = el?.selectionStart ?? rawDraft.length;
+      const end = el?.selectionEnd ?? start;
+      const next = rawDraft.slice(0, start) + token + rawDraft.slice(end);
+      syncRawToBlocks(next, start + token.length);
+      window.setTimeout(() => {
+        const fresh = rawRef.current;
+        fresh?.focus();
+        fresh?.setSelectionRange(start + token.length, start + token.length);
+      }, 0);
+      ui.toast(t('writing.bibleInserted'), 'ok');
+      return;
+    }
+    const block = blocks.find((b) => b.id === activeBlockId) || blocks[0];
+    if (!block) return;
+    const el = blockRefs.current.get(block.id);
+    const start = el?.selectionStart ?? block.text.length;
+    const end = el?.selectionEnd ?? start;
+    const nextText = block.text.slice(0, start) + token + block.text.slice(end);
+    setBlocks((prev) => prev.map((b) => (b.id === block.id ? { ...b, text: nextText } : b)));
+    setActiveBlockId(block.id);
     setDirty(true);
     window.setTimeout(() => {
-      el?.focus();
-      el?.setSelectionRange(start + token.length, start + token.length);
+      const fresh = blockRefs.current.get(block.id);
+      fresh?.focus();
+      fresh?.setSelectionRange(start + token.length, start + token.length);
     }, 0);
     ui.toast(t('writing.bibleInserted'), 'ok');
   }
@@ -481,144 +603,224 @@ export function WritingView() {
     }
   }
 
-  // ---- AI editor ----
-  /** Selected text + its offsets, otherwise the whole chapter. The offsets are
-   *  what let Apply touch only the selection and let Text Dump restore it to
-   *  the same slot later. */
-  function passage(): Pending {
-    const el = taRef.current;
-    if (el && el.selectionStart !== el.selectionEnd) {
-      return {
-        source: content.slice(el.selectionStart, el.selectionEnd),
-        action: 'custom',
-        start: el.selectionStart,
-        end: el.selectionEnd,
-        scope: 'passage'
-      };
+  // ---- Paragraph blocks ----
+  function updateBlock(id: string, text: string) {
+    setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, text } : b)));
+    setActiveBlockId(id);
+    setDirty(true);
+  }
+
+  function autoGrow(el: HTMLTextAreaElement) {
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+
+  function splitBlock(block: ParaBlock, before: string, after: string) {
+    const index = blocks.findIndex((b) => b.id === block.id);
+    if (index < 0) return;
+    const id = newBlockId();
+    const next = blocks.slice();
+    next.splice(index, 1, { ...block, text: before }, { id, text: after });
+    setBlocks(next);
+    setActiveBlockId(id);
+    pendingFocusRef.current = { id, caret: 0 };
+    setDirty(true);
+  }
+
+  function handleParaKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>, block: ParaBlock) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.nativeEvent.isComposing) return;
+      e.preventDefault();
+      const el = e.currentTarget;
+      const start = el.selectionStart ?? block.text.length;
+      const end = el.selectionEnd ?? start;
+      splitBlock(block, block.text.slice(0, start), block.text.slice(end));
+      return;
     }
-    return { source: content, action: 'custom', start: 0, end: content.length, scope: 'chapter' };
-  }
-
-  async function cancel() {
-    const id = reqRef.current;
-    if (!id) return;
-    reqRef.current = null;
-    setBusy(false);
-    try { await window.inkwell.abort(id); } catch { /* already finished */ }
-  }
-
-  async function run(kind: Action | 'custom') {
-    if (busy) return;
-    if (!provider || !model) { ui.toast(t('writing.noModel'), 'error'); return; }
-    const selection = passage();
-    const text = selection.source.trim();
-    if (!text) { ui.toast(t('writing.empty'), 'info'); return; }
-    const instruction = kind === 'custom' ? ask.trim() : INSTRUCTIONS[kind];
-    if (!instruction) return;
-    setPending({ ...selection, action: kind });
-    setApplied(false);
-
-    const reqId = 'write-' + uid();
-    reqRef.current = reqId;
-    setBusy(true);
-    setError(null);
-    setResult('');
-    setResultLabel(t('writing.' + kind));
-    let acc = '';
-    const off = window.inkwell.onAiChunk(({ reqId: id, chunk }) => {
-      if (id !== reqId) return;
-      if (chunk.type === 'text' && chunk.text) {
-        acc += chunk.text;
-        setResult(acc);
-      }
-    });
-    try {
-      const res = await window.inkwell.generate({
-        reqId,
-        provider: {
-          id: provider.id,
-          name: provider.name,
-          baseUrl: provider.baseUrl,
-          enabled: true,
-          models: provider.models as string[],
-          kind: (provider as any).kind
-        },
-        model: model!,
-        messages: [
-          { role: 'system', content: [SYSTEM, bibleBlock, notesBlock, writingSkillsBlock].filter(Boolean).join('\n\n') },
-          { role: 'user', content: `${instruction}\n\n---\n${text}` }
-        ],
-        temperature: 0.7,
-        maxTokens: Math.max(1200, Math.min(8000, settings.maxTokens)),
-        topP: 1,
-        thinkingEnabled: false,
-        toolsEnabled: false,
-        projectId: activeProjectId
-      });
-      if (!res.ok) throw new Error(res.error || t('writing.failed'));
-      setResult(res.data?.text || acc);
-    } catch (e: any) {
-      if (reqRef.current === reqId) {
-        setError(e?.message || String(e));
-        ui.toast(`${t('writing.failed')}: ${e?.message || e}`, 'error');
-      }
-    } finally {
-      off();
-      if (reqRef.current === reqId) {
-        reqRef.current = null;
-        setBusy(false);
+    if (e.key === 'Backspace' && !e.shiftKey && block.text === '' && blocks.length > 1) {
+      const index = blocks.findIndex((b) => b.id === block.id);
+      if (index < 0) return;
+      e.preventDefault();
+      const prev = blocks[index - 1];
+      setBlocks(blocks.filter((b) => b.id !== block.id));
+      setDirty(true);
+      if (prev) {
+        setActiveBlockId(prev.id);
+        pendingFocusRef.current = { id: prev.id, caret: prev.text.length };
       }
     }
   }
 
-  async function applyResult(mode: 'replace' | 'append') {
-    if (!result.trim() || !selected || applied) return;
-    if (pending?.action === 'critique') return; // feedback, not replacement prose
-    if (mode === 'replace' && pending) {
-      // Keep the displaced passage before touching the chapter. Best-effort:
-      // a dump failure must not lose the edit the user asked for.
-      if (pending.source.trim() && pending.source !== result) {
+  function handleParaPaste(e: React.ClipboardEvent<HTMLTextAreaElement>, block: ParaBlock) {
+    const clip = e.clipboardData.getData('text/plain');
+    if (!/\r?\n[ \t]*\r?\n/.test(clip)) return;
+    const parts = splitParagraphs(clip);
+    if (parts.length < 2) return;
+    const index = blocks.findIndex((b) => b.id === block.id);
+    if (index < 0) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? block.text.length;
+    const end = el.selectionEnd ?? start;
+    const before = block.text.slice(0, start);
+    const after = block.text.slice(end);
+    const lastId = newBlockId();
+    const middle = parts.slice(1, -1).map((text) => ({ id: newBlockId(), text }));
+    const lastText = parts[parts.length - 1] + after;
+    const next = [
+      ...blocks.slice(0, index),
+      { ...block, text: before + parts[0] },
+      ...middle,
+      { id: lastId, text: lastText },
+      ...blocks.slice(index + 1)
+    ];
+    setBlocks(next);
+    setActiveBlockId(lastId);
+    pendingFocusRef.current = { id: lastId, caret: parts[parts.length - 1].length };
+    setDirty(true);
+  }
+
+  function addParagraph() {
+    const id = newBlockId();
+    setBlocks((prev) => [...prev, { id, text: '' }]);
+    setActiveBlockId(id);
+    pendingFocusRef.current = { id, caret: 0 };
+  }
+
+  // ---- AI editor: apply / insert one paragraph ----
+  async function applyAiEdit(edit: WritingAiApply): Promise<boolean> {
+    if (!selected) return false;
+    const cleaned = cleanModelProse(edit.text);
+    const inserted = splitParagraphs(cleaned).filter((p) => p.trim());
+    if (!inserted.length) { ui.toast(t('writing.emptyResult'), 'error'); return false; }
+
+    const targetIndex = edit.targetId ? blocks.findIndex((b) => b.id === edit.targetId) : -1;
+    const target = targetIndex >= 0 ? blocks[targetIndex] : null;
+    let nextBlocks: ParaBlock[];
+    let focusId: string | null = null;
+
+    if (edit.mode === 'replace') {
+      if (!target) { ui.toast(t('writing.targetMissing'), 'error'); return false; }
+      const original = target.text.trim();
+      const replacement = joinParagraphs(inserted);
+      if (original && original !== replacement) {
+        const startOffset = paragraphStartOffset(blocks.map((b) => b.text), targetIndex);
         try {
           await dbCall('addTextDump', {
             projectId: selected.project_id,
             chapterId: selected.id,
             chapterTitle: title.trim() || selected.title,
             source: 'writing',
-            action: pending.action === 'custom' ? 'edit' : pending.action,
-            scope: pending.scope,
-            original: pending.source,
-            replacement: result,
-            startOffset: pending.start,
-            endOffset: pending.end
+            action: dumpActionFor(edit.action),
+            scope: 'passage',
+            original,
+            replacement,
+            startOffset,
+            endOffset: startOffset + original.length
           });
         } catch { /* recovery is a safety net, not a blocker */ }
       }
-      setContent(pending.scope === 'passage'
-        ? content.slice(0, pending.start) + result + content.slice(pending.end)
-        : result);
+      const replacements = inserted.map((text, i) => ({ id: i === 0 ? target.id : newBlockId(), text }));
+      nextBlocks = [...blocks.slice(0, targetIndex), ...replacements, ...blocks.slice(targetIndex + 1)];
+      focusId = target.id;
+    } else if (edit.mode === 'insert' && target && !target.text.trim()) {
+      const replacements = inserted.map((text, i) => ({ id: i === 0 ? target.id : newBlockId(), text }));
+      nextBlocks = [...blocks.slice(0, targetIndex), ...replacements, ...blocks.slice(targetIndex + 1)];
+      focusId = target.id;
     } else {
-      setContent(`${content.trimEnd()}\n\n${result}`);
+      const insertedBlocks = inserted.map((text) => ({ id: newBlockId(), text }));
+      if (blocks.length === 1 && !blocks[0].text.trim()) {
+        nextBlocks = insertedBlocks;
+      } else {
+        const at = targetIndex >= 0 ? targetIndex + 1 : blocks.length;
+        nextBlocks = [...blocks.slice(0, at), ...insertedBlocks, ...blocks.slice(at)];
+      }
+      focusId = insertedBlocks[0]?.id ?? null;
     }
+
+    const nextContent = joinParagraphs(nextBlocks.map((b) => b.text));
+    blocksRef.current = nextBlocks;
+    setBlocks(nextBlocks);
+    if (canvas === 'blank' || canvas === 'agent') setRawDraft(nextContent);
+    if (focusId) setActiveBlockId(focusId);
+    setAiPreview(null);
+    setDismissedPreviewId(null);
     setDirty(true);
-    setApplied(true);
-    ui.toast(t('writing.applied'), 'ok');
+
+    // Apply is an explicit keep action, so persist it at once instead of
+    // waiting for the debounce; a failure leaves the dirty flag for autosave.
+    try {
+      await dbCall('updateChapter', {
+        id: selected.id,
+        title: title.trim() || t('writing.untitled'),
+        content: nextContent
+      });
+      await useData.getState().reloadChapters();
+      setDirty(false);
+      ui.toast(t(edit.mode === 'replace' ? 'writing.applied' : 'writing.inserted'), 'ok');
+    } catch (e: unknown) {
+      ui.toast(e instanceof Error ? e.message : String(e), 'error');
+    }
+    return true;
   }
 
-  const diff = useMemo(
-    () => (!busy && result && pending && pending.action !== 'critique'
-      ? diffWords(pending.source, result)
-      : []),
-    [busy, result, pending]
-  );
-  const diffStat = useMemo(() => diffCounts(diff), [diff]);
+  function previewLabel(preview: WritingAiPreview): string {
+    if (preview.action === 'continue' || !preview.source.trim()) return t('writing.change.add');
+    if (!preview.text.trim()) return t('writing.change.edit');
+    return t('writing.change.' + compareWritingText(preview.source, preview.text, preview.action).kind);
+  }
 
-  async function copyResult() {
-    try {
-      await navigator.clipboard.writeText(result);
-      ui.toast(t('writing.copied'), 'ok');
-    } catch {
-      ui.toast(t('chat.copyFailed'), 'error');
-    }
+  function renderPreview(preview: WritingAiPreview, afterTarget: boolean, gutter: number | string) {
+    const isNew = preview.action === 'continue' || !preview.source.trim();
+    const comparison = compareWritingText(preview.source, preview.text, preview.action);
+    const parts = isNew
+      ? (preview.text.trim() ? [{ kind: 'add' as const, text: preview.text }] : [])
+      : comparison.parts;
+    const streaming = preview.streaming;
+    const indexLabel = afterTarget
+      ? t('writing.newParagraph')
+      : t('writing.paragraphN').replace('{n}', String((preview.targetIndex ?? 0) + 1));
+    return (
+      <div className={`write-para is-ai-preview ${isNew ? 'is-add' : 'is-edit'}`} data-preview-id={preview.messageId}>
+        <span className="write-para-num" aria-hidden="true">{gutter}</span>
+        <div className="write-para-body">
+          <div className="write-para-head">
+            <span className="write-para-kicker">{indexLabel}</span>
+            {!afterTarget && (
+              <span className="write-para-target"><Icon name="sparkle" size={10} /> {t('writing.aiTarget')}</span>
+            )}
+            <span className={`wa-change-badge is-${isNew ? 'add' : comparison.kind}`}>{previewLabel(preview)}</span>
+            {streaming && <span className="wa-live-flag">{t('writing.streaming')}</span>}
+          </div>
+          {preview.text.trim() ? (
+            <>
+              <div className="write-para-diff" aria-label={t('writing.diffLabel')}>
+                {parts.map((part, i) => part.kind === 'same'
+                  ? <span key={i}>{part.text}</span>
+                  : part.kind === 'add'
+                    ? <ins key={i} className="diff-add">{part.text}</ins>
+                    : <del key={i} className="diff-del">{part.text}</del>)}
+                {streaming && <span className="wa-caret" aria-hidden="true" />}
+              </div>
+              <div className="diff-legend wa-legend">
+                <span className="add">+ {comparison.added.toLocaleString()} {t('writing.diffAdded')}</span>
+                {!isNew && <span className="del">− {comparison.removed.toLocaleString()} {t('writing.diffRemoved')}</span>}
+              </div>
+            </>
+          ) : (
+            <div className="wa-thinking" aria-label={t('writing.thinking')}>
+              <span>{t('writing.thinking')}</span><i /><i /><i />
+            </div>
+          )}
+          <div className="write-para-ai-foot">
+            <span>{streaming ? t('writing.previewLive') : t('writing.previewReady')}</span>
+            <button type="button" className="link wa-hide-preview" onClick={() => setDismissedPreviewId(preview.messageId)}>
+              {t('writing.hidePreview')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   // No novel selected means the shelf, not an empty board with a disabled
@@ -866,21 +1068,146 @@ export function WritingView() {
                   )}
                 </div>
               )}
-              <input className="write-title" value={title}
-                placeholder={t('writing.untitled')}
-                onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
-              <textarea
-                ref={taRef}
-                className="write-text"
-                value={content}
-                spellCheck
-                placeholder={t('writing.placeholder')}
-                onChange={(e) => { setContent(e.target.value); setDirty(true); }}
-                onBlur={() => { void save(); }}
-              />
+              <div className="write-board-head">
+                <input className="write-title" value={title}
+                  placeholder={t('writing.untitled')}
+                  aria-label={t('writing.chapterTitleLabel')}
+                  onChange={(e) => { setTitle(e.target.value); setDirty(true); }} />
+                <span className="write-board-meta">
+                  {t('writing.paraCount').replace('{n}', String(blocks.filter((b) => b.text.trim()).length))}
+                </span>
+              </div>
+              <div className="write-canvas-row">
+                <div className="write-canvas-tabs" role="tablist" aria-label={t('writing.canvasLabel')}>
+                  {CANVAS_TABS.map((tab) => (
+                    <button key={tab.id} type="button" role="tab" aria-selected={canvas === tab.id}
+                      className={`write-canvas-tab ${canvas === tab.id ? 'on' : ''}`}
+                      title={t('writing.canvas.' + tab.id + 'Hint')}
+                      onClick={() => switchCanvas(tab.id)} data-canvas-tab={tab.id}>
+                      <Icon name={tab.icon} size={12} /> {t('writing.canvas.' + tab.id)}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className={`write-slop-pill is-${slop.label}`} onClick={() => switchCanvas('preview')}
+                  title={t('writing.slop.open')}
+                  aria-label={`${t('writing.slop.title')}: ${slop.score} / 100, ${t('writing.slop.label.' + slop.label)}`}>
+                  <Icon name="sparkle" size={11} />
+                  <span>{t('writing.slop.badge')}</span>
+                  <b>{slop.score}</b><em>/100</em>
+                </button>
+              </div>
+              <div className="write-paper-scroll">
+                {canvas === 'preview' ? (
+                  <WritingPreview
+                    title={title}
+                    wordCount={wordCount(content)}
+                    paraCount={blocks.filter((b) => b.text.trim()).length}
+                    content={content}
+                    slop={slop}
+                    pending={!!aiPreview && dismissedPreviewId !== aiPreview.messageId}
+                    onOpenChapter={() => switchCanvas('chapter')}
+                  />
+                ) : canvas === 'chapter' ? (
+                  <>
+                    <div className="write-paras">
+                      {blocks.map((block, i) => {
+                        const previewForBlock = aiPreview && aiPreview.targetId === block.id ? aiPreview : null;
+                        const previewNew = previewForBlock
+                          ? (previewForBlock.action === 'continue' || !previewForBlock.source.trim())
+                          : false;
+                        const previewHidden = previewForBlock ? dismissedPreviewId === previewForBlock.messageId : false;
+                        const previewInPlace = !!previewForBlock && !previewHidden && !(previewNew && block.text.trim());
+                        const previewAfter = !!previewForBlock && !previewHidden && previewNew && !!block.text.trim();
+                        return (
+                          <Fragment key={block.id}>
+                            {previewInPlace && previewForBlock
+                              ? renderPreview(previewForBlock, false, i + 1)
+                              : (
+                                <div className={`write-para ${activeBlockId === block.id ? 'is-active' : ''}`}
+                                  data-block-id={block.id} data-para={i + 1}>
+                                  <span className="write-para-num" aria-hidden="true">{i + 1}</span>
+                                  <div className="write-para-body">
+                                    <div className="write-para-head">
+                                      <span className="write-para-kicker">{t('writing.paragraphN').replace('{n}', String(i + 1))}</span>
+                                      {activeBlockId === block.id && (
+                                        <span className="write-para-target"><Icon name="sparkle" size={10} /> {t('writing.aiTarget')}</span>
+                                      )}
+                                    </div>
+                                    <textarea
+                                      ref={(el) => {
+                                        if (!el) { blockRefs.current.delete(block.id); return; }
+                                        blockRefs.current.set(block.id, el);
+                                        autoGrow(el);
+                                      }}
+                                      className="write-text"
+                                      value={block.text}
+                                      rows={1}
+                                      spellCheck
+                                      placeholder={i === 0 ? t('writing.placeholder') : t('writing.newParagraphPh')}
+                                      aria-label={t('writing.paragraphN').replace('{n}', String(i + 1))}
+                                      onFocus={() => setActiveBlockId(block.id)}
+                                      onClick={() => setActiveBlockId(block.id)}
+                                      onChange={(e) => { updateBlock(block.id, e.target.value); autoGrow(e.currentTarget); }}
+                                      onKeyDown={(e) => handleParaKeyDown(e, block)}
+                                      onPaste={(e) => handleParaPaste(e, block)}
+                                      onBlur={() => { void save(); }}
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            {previewAfter && previewForBlock && renderPreview(previewForBlock, true, '+')}
+                          </Fragment>
+                        );
+                      })}
+                    </div>
+                    <button type="button" className="write-add-para" onClick={addParagraph}>
+                      <Icon name="plus" size={12} /> {t('writing.addParagraph')}
+                    </button>
+                  </>
+                ) : (
+                  <div className={`write-raw-wrap is-${canvas}`}>
+                    {canvas === 'agent' && (
+                      <div className="wmd-toolbar" role="toolbar" aria-label={t('writing.md.toolbar')}>
+                        {MARKDOWN_TOOLS.map((tool) => (
+                          <button key={tool.format} type="button" className={`wmd-btn wmd-${tool.format}`}
+                            title={t('writing.md.' + tool.format)}
+                            aria-label={t('writing.md.' + tool.format)}
+                            onClick={() => formatRawMarkdown(tool.format)}>
+                            {tool.icon
+                              ? <Icon name={tool.icon} size={12} />
+                              : <span aria-hidden="true">{tool.glyph}</span>}
+                          </button>
+                        ))}
+                        <span className="wmd-divider" aria-hidden="true" />
+                        <button type="button" className="small wmd-preview-btn" onClick={() => switchCanvas('preview')}
+                          title={t('writing.canvas.previewHint')}>
+                          <Icon name="book" size={12} /> {t('writing.canvas.preview')}
+                        </button>
+                      </div>
+                    )}
+                    <div className="write-raw-meta">
+                      <span>
+                        <Icon name={canvas === 'agent' ? 'sparkle' : 'pencil'} size={11} />
+                        {canvas === 'agent' ? t('writing.md.hint') : t('writing.canvas.blankHint')}
+                      </span>
+                      <span className="write-raw-target">{t('writing.md.target')}</span>
+                    </div>
+                    <textarea ref={rawRef} className={`write-raw ${canvas === 'agent' ? 'is-markdown' : ''}`} value={rawDraft}
+                      spellCheck
+                      placeholder={canvas === 'agent' ? t('writing.canvas.agentPlaceholder') : t('writing.canvas.blankPlaceholder')}
+                      aria-label={canvas === 'agent' ? t('writing.canvas.agentLabel') : t('writing.canvas.blankLabel')}
+                      onChange={handleRawChange}
+                      onSelect={handleRawSelect}
+                      onClick={handleRawSelect}
+                      onKeyUp={handleRawSelect}
+                      onBlur={() => { void save(); }} />
+                  </div>
+                )}
+              </div>
               <div className="write-foot">
                 <span>{t('writing.words').replace('{n}', wordCount(content).toLocaleString())}</span>
                 <span className="write-foot-read">{t('writing.readTime').replace('{n}', String(Math.max(1, Math.round(wordCount(content) / 220))))}</span>
+                <span className="write-foot-paras">{t('writing.paraCount').replace('{n}', String(blocks.filter((b) => b.text.trim()).length))}</span>
                 <label className="write-status-inline">
                   <span>{t('writing.status')}</span>
                   <select value={selected.status} onChange={(e) => { void changeStatus(e.target.value as Chapter['status']); }}
@@ -899,12 +1226,8 @@ export function WritingView() {
 
         <aside className="write-ai" aria-label={t('writing.ai')}>
           <div className="write-ai-head">
-            <Icon name="sparkle" size={13} /> <span>{t('writing.ai')}</span>
-            {writingSkills.length > 0 && (
-              <span className="write-skill-count" title={writingSkills.map((s) => s.name).join(', ')}>
-                {t('writing.skillsActive').replace('{n}', String(writingSkills.length))}
-              </span>
-            )}
+            <span className="wa-ai-mark" aria-hidden="true"><Icon name="sparkle" size={14} /></span>
+            <span>{t('writing.ai')}</span>
           </div>
           <p className="hint">{t('writing.aiHint')}</p>
 
@@ -921,6 +1244,8 @@ export function WritingView() {
           {models.length > 0 ? (
             <ModelPicker
               providers={providers}
+              combos={enabledCombos(combos, providers)}
+              onPickCombo={(c) => setModel(comboModelId(c.id))}
               value={model}
               onPick={(m) => setModel(m)}
               triggerClassName="write-model model-picker-trigger"
@@ -933,78 +1258,20 @@ export function WritingView() {
             <div className="hint">{t('writing.noModel')}</div>
           )}
 
-          <div className="write-ai-actions">
-            {ACTIONS.map((a) => (
-              <button key={a} className="chip" disabled={busy} onClick={() => { void run(a); }}>
-                {t('writing.' + a)}
-              </button>
-            ))}
-          </div>
-
-          <div className="write-ask">
-            <input value={ask} placeholder={t('writing.customPh')}
-              onChange={(e) => setAsk(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void run('custom'); } }} />
-            <button className="small primary" disabled={busy || !ask.trim()} onClick={() => { void run('custom'); }}>
-              {t('writing.run')}
-            </button>
-          </div>
-
-          {busy && (
-            <div className="write-busy">
-              <span>{t('writing.running')}</span>
-              <button className="link" onClick={() => { void cancel(); }}>{t('writing.cancel')}</button>
-            </div>
-          )}
-          {error && <div className="write-error">{error}</div>}
-
-          {!busy && !result && !error && (
-            <div className="write-ai-empty">
-              <span className="we-icon"><Icon name="sparkle" size={14} /></span>
-              <p><strong>{t('writing.aiEmptyTitle')}</strong><br />{t('writing.aiEmpty')}</p>
-              <div className="legend">
-                <span className="add">+ {t('writing.diffAdded')}</span>
-                <span className="del">− {t('writing.diffRemoved')}</span>
-              </div>
-            </div>
-          )}
-
-          {result && (
-            <div className="write-result">
-              <div className="wr-head">
-                <span className={`wr-action ${pending?.action || 'edit'}`}>{resultLabel || t('writing.result')}</span>
-                {pending && <span className="wr-scope">{pending.scope === 'passage' ? t('writing.selection') : t('writing.wholeChapter')}</span>}
-              </div>
-              {diff.length > 0 ? (
-                <div className="write-diff" aria-label={t('writing.diffLabel')}>
-                  {diff.map((part, i) => part.kind === 'same'
-                    ? <span key={i}>{part.text}</span>
-                    : part.kind === 'add'
-                      ? <ins key={i} className="diff-add">{part.text}</ins>
-                      : <del key={i} className="diff-del">{part.text}</del>)}
-                </div>
-              ) : (
-                <pre>{result}</pre>
-              )}
-              {diff.length > 0 && (
-                <div className="diff-legend">
-                  <span className="add">+ {diffStat.added.toLocaleString()} {t('writing.diffAdded')}</span>
-                  <span className="del">− {diffStat.removed.toLocaleString()} {t('writing.diffRemoved')}</span>
-                </div>
-              )}
-              <div className="wr-actions">
-                {pending?.action !== 'critique' && (
-                  <>
-                    <button className="small" disabled={!selected || applied} onClick={() => { void applyResult('replace'); }}>
-                      {pending?.scope === 'passage' ? t('writing.replaceSelection') : t('writing.replace')}
-                    </button>
-                    <button className="small" disabled={!selected || applied} onClick={() => { void applyResult('append'); }}>{t('writing.append')}</button>
-                  </>
-                )}
-                <button className="small ghost" onClick={() => { void copyResult(); }}>{t('writing.copy')}</button>
-              </div>
-            </div>
-          )}
+          <WritingAiChat
+            chapterKey={selected?.id || 'none'}
+            chapterTitle={title.trim() || selected?.title || t('writing.untitled')}
+            target={selected ? aiTarget : null}
+            provider={provider}
+            model={model}
+            projectId={activeProjectId}
+            skills={writingSkills}
+            bibleBlock={bibleBlock}
+            notesBlock={notesBlock}
+            markdownCanvas={canvas === 'agent'}
+            onApply={applyAiEdit}
+            onPreview={setAiPreview}
+          />
         </aside>
       </div>
 

@@ -12,9 +12,10 @@ function fillStyle(value: number, min: number, max: number): RangeStyle {
 }
 
 /**
- * General is the calm front door: language, interface scale, and a compact
- * studio snapshot. Appearance keeps the expressive choices (theme, type,
- * colours); this page keeps the choices every writer needs first.
+ * General is the calm front door: language, simple/advanced chat controls,
+ * interface scale, and a compact studio snapshot. Appearance keeps the
+ * expressive choices (theme, type, colours); this page keeps the choices
+ * every writer needs first.
  */
 export function GeneralSection() {
   const t = useT();
@@ -99,6 +100,32 @@ export function GeneralSection() {
               {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
             </select>
           </div>
+        </div>
+      </section>
+
+      <section className="desk-panel" id="set-advance-mode" aria-labelledby="general-advance-title">
+        <div className="desk-panel-head">
+          <div className="desk-panel-heading">
+            <span className="desk-panel-icon" aria-hidden="true"><Icon name="sparkle" size={15} /></span>
+            <div>
+              <h2 className="desk-panel-title" id="general-advance-title">{t('general.chatControls')}</h2>
+              <p className="desk-panel-hint">{t('general.chatControlsHint')}</p>
+            </div>
+          </div>
+        </div>
+        <div className="desk-panel-body">
+          <label className="general-advance-toggle" htmlFor="general-advance-mode">
+            <input
+              id="general-advance-mode"
+              type="checkbox"
+              checked={settings.settingsMode === 'advanced'}
+              onChange={(e) => settings.set('settingsMode', e.target.checked ? 'advanced' : 'simple')}
+            />
+            <span className="general-advance-copy">
+              <b>{t('general.advanceMode')}</b>
+              <small>{t('general.advanceModeHint')}</small>
+            </span>
+          </label>
         </div>
       </section>
 

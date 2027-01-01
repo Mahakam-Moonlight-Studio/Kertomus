@@ -32,7 +32,7 @@
 Kertomus is a local-first chat and story studio. Your chats, projects, story bible and settings live in one SQLite file on your machine — only the model request leaves the app.
 
 ## 1. Add a provider
-Open Settings → AI Providers and either use **Smart setup** (pick a preset → paste a key → test) or add a provider manually.
+Open Settings → AI Providers and either use **Smart setup** (pick a preset → paste a key → test), pick a preset tile from the gallery, or add a custom OpenAI/Anthropic-compatible provider. To try several models under one name, create a **Combo** in Settings → AI → Combos and choose Fallback or Round Robin.
 
 Every provider row needs:
 - **Base URL** — the API root, for example `https://api.openai.com/v1`.
@@ -183,7 +183,7 @@ Start from a template (Blank, Line editor, Beta reader, Worldbuilding) or import
 ## Per-chat control
 The composer shows a `Skills n` chip when skills are active. The popover puts the **Chat** or **Agent** desk's skills first and folds the other desks into *Other desks* — an active skill from another desk still shows there, so it can never be hidden by a filter. Turning a skill off stores its id in the chat's opt-out list, so it stays off for that chat only.
 
-The **Writing** workspace has no chat row, so its AI editor uses the globally enabled Writing skills; the editor header shows how many are riding along.
+The **Writing** workspace has no chat row, so its AI editor uses the globally enabled Writing skills. In the editor's **Advance** chat depth you can toggle those skills, a working mode, and the Story Bible/notes context for the session; **Simple** keeps only the quick actions and ask box.
 
 ## Skill Lab
 Open a skill in Settings → Skills to see its **Skill Lab**:
@@ -247,6 +247,13 @@ The story bible is per project: characters, locations, items, factions, lore, ti
 ## Entries
 Each entry has a **kind**, a **title**, **content** (markdown), **tags** and optional **links** to other entries. One fact per entry is what makes retrieval work — a single "everything about the war" entry is hard to search and hard to keep current.
 
+## List and Map views
+The Story Bible has two views, switched from the toolbar.
+- **List** keeps the library rail: kind tabs, search, New entry and Import, the progress strip, and the editor with Markdown preview, attachments and links.
+- **Map** draws a mind map: the project at the centre, one hub per kind, and every entry around its hub. Lines between entries are real links saved on the entry. Drag a node to arrange it, drag the canvas to pan, scroll to zoom, and use Fit to view or Reset layout when it gets crowded.
+- Use **Link entries** to connect two nodes: click the first entry, then the target. Remove a link from the inspector or from the entry in List view. Click a node to open the inspector with its preview, tags and links; **Edit entry** returns to List view with that entry open.
+- Kind chips hide or show a kind, search narrows the map, and node positions are remembered for each project on this device.
+
 ## Tools the model uses
 With tools enabled the model can `search_story`, `read_story_bible`, `create_story_entry` and `update_story_entry`. Writes come back as a summary of what changed and the view refreshes itself.
 
@@ -265,9 +272,29 @@ A chat bound to a project receives the project description as context. Pull a sp
 Chapters hold the manuscript. Each chapter has a title, content, status (`draft`, `revising`, `done`), a position and a word count.
 
 ## Writing in the app
-The editor saves when you press **Save** — nothing is written behind your back mid-sentence. Each save keeps a snapshot of the previous text.
+Each chapter is a stack of paragraph blocks. Press **Enter** to split a block at the caret, paste text with blank lines to split it into blocks, and use **Add paragraph** at the end of the manuscript. **Save** and the automatic save keep snapshots of the previous chapter text; applying an AI edit saves at once.
+
+The board has four canvas tabs:
+- **Preview** renders the chapter as sanitized Markdown and shows the AI Slop score and pattern hits.
+- **Chapter** is the paragraph block editor with live word diffs.
+- **Blank** is a plain typing canvas; blank lines split text into paragraph blocks as you type, and the paragraph at the caret is the AI target.
+- **Agent** is a Markdown canvas with a formatting toolbar (bold, italic, heading, strike-through, quote, bullet list, numbered list, inline code, link, divider). Formatting renders in Preview.
+
+## Chat depth and AI Slop
+The AI editor opens in **Simple** (quick actions + ask box). **Advance** adds a working **Mode** for your own asks, per-session Writing **Skills** toggles, and Story Bible/notes context toggles. A badge beside the canvas tabs shows a local 0–100 **AI Slop score** (Low/Medium/High), and Preview lists matched pattern names, categories and counts plus the 60/25/15 breakdown (slop words, contrast, trigrams) from EQ-Bench Creative Writing. It flags writing habits, not authorship; one hit is normal. Patterns are adapted from [FeedHive/ai-slop-detector](https://github.com/FeedHive/ai-slop-detector) (MIT) and [sam-paech/slop-score](https://github.com/sam-paech/slop-score) (MIT), with local Indonesian equivalents; scoring sends nothing off the device.
+
+**De-slop** in the action row rewrites the target paragraph with a two-stage review-then-refactor protocol from [blader/humanizer](https://github.com/blader/humanizer), [Nanako0129/sepia](https://github.com/Nanako0129/sepia) and the other MIT de-slop skills. **Humanize** adds the shorter anti-slop guard. In **Agent** mode, the composer's **De-slop** toggle adds that guard to the Agent system prompt for drafts and revisions, and assistant replies show a local slop score chip. The toggle is remembered on this device and starts off.
+
+A **Thinking** button below the quick actions turns on reasoning for long passages; it is remembered between sessions and follows the model's reasoning capability (hidden or disabled when unsupported, `?` when unverified).
+
+Chapters, Text Dump, Planning notes and Writing Statistics share the same 1.3.8 desk masthead with an icon plaque, framed panels and controls that stack below 980px.
 
 **History** opens the chapter's Revision Timeline: every saved snapshot and every displaced passage from an AI edit, newest first. Open a row to see the before/after diff with added/removed word counts, copy either side, or restore it. Restoring a snapshot first saves the current text to history, so the restore itself can be undone. **Timeline** at the top of the Chapters page shows the same line for the whole manuscript, with a chapter filter. The Writing board has the same button beside Save.
+
+## Paragraph AI editor
+The AI editor on the right is a chat for the open chapter. Click a paragraph block to make it the target. Choose **Critique**, **Humanize**, **De-slop**, **Rephrase**, **Concise**, **Expand**, **Shrink**, **Dramatic**, **Polish** or **Continue**, or type your own request. Each request carries only the target paragraph and the project context, so the model never rewrites the rest of the chapter.
+
+While the answer streams, the target block shows a word diff in place: added words are green and underlined, removed words are red with a strike-through, and the block gets an **Added**, **Edit** or **Delete** badge. **Replace paragraph** swaps only that block and saves the displaced text to **Text Dump**; **Insert after** adds a new block below the target; **Insert paragraph** fills an empty block or starts a new one. **Critique** returns feedback without touching the prose. **Stop** keeps the partial result, and **Hide preview** returns to the editable paragraph. Each chapter keeps its own conversation while the app stays open.
 
 ## With the model
 Ask for a scene and the model can `create_chapter`, `update_chapter`, `append_to_chapter` and `read_chapter`. Appending is safer than rewriting: it never touches what you already wrote.
@@ -357,7 +384,7 @@ Settings is grouped by what you are trying to do, not by data model:
 - **AI** — providers, models, behaviour.
 - **Chat** — styles, skills, agent.md.
 - **Appearance** — theme (follows your system by default), accent, interface font, reading font size and motion.
-- **General** — language, UI scale, density, corner radius and a studio snapshot.
+- **General** — language, Advance mode, UI scale, density, corner radius and a studio snapshot.
 - **Data** — libraries, Time Machine snapshots, memory, usage, backup and reset.
 - **Extend** — plugins, automations, MCP *(advanced mode)*.
 - **About** — version, data path, credential vault, guide.
@@ -369,7 +396,7 @@ The search box above the nav finds controls, not just sections: type `cache` to 
 General → Language switches the interface between English (US), English (UK), English (1700s), Bahasa Indonesia, Español, हिन्दी, 日本語 and Pirate English. English (UK) uses British spelling. Every locale is out of beta: the project studio, writing rail and Story Bible reading are translated, and a rare untranslated advanced label falls back to English without a badge. Pirate and 1700s English are voices, so documents and exported EPUBs stay tagged as English.
 
 ## Simple vs advanced
-Simple mode hides advanced model parameters and the Extend group. Nothing is removed — *Show advanced settings*, also in the palette, brings everything back, and the choice is remembered.
+Simple is the default. It keeps Chat calm: the header shows the title, model and chat menu; the empty screen offers two starters; and the composer keeps the message box, project attach, model picker and send action. Turn on **Advance mode** in Settings → General (or use *Show advanced settings* in the Settings footer or the palette) to show tools, web research, working modes, thinking, skills, the style picker, the draft estimate and the full header. Advance mode also reveals advanced model parameters and the Extend group. Nothing is removed, and the choice is remembered.
 
 ## Scale and appearance
 *UI scale* in Settings → general zooms the whole interface and applies when you release the slider, so dragging to a smaller scale stays steady. *Theme*, *Interface font*, *Accent color*, *Chat font size* and *Motion* in Settings → Appearance apply instantly and are saved locally.

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { Message, MessageFileMeta } from '../../types';
 import { useT } from '../../i18nReact';
 import { useMarkdown, hardenLinks } from '../../markdown';
@@ -13,6 +13,8 @@ import { ToolLog } from './ToolLog';
 import { SearchLog, isWebTool } from './SearchLog';
 import type { ToolStep } from '../../lib/toolProgress';
 import { isChatMode, type ChatMode } from '../../lib/prompt';
+import { comboModelId, isComboModel } from '../../lib/combos';
+import { scoreAiSlop } from '../../lib/aiSlop';
 
 /** One coloured divider at the top of an assistant reply, so a mode change is
  *  visible in the transcript itself — not only in the composer. No mode =
@@ -129,8 +131,10 @@ export function ModelBadge({ model, withBar }: { model: string | null | undefine
   // Subscribe to providers so a badge reacts when providers/models change;
   // getState() here went stale and showed wrong health forever.
   const providers = useData((s) => s.providers);
+  const combos = useData((s) => s.combos);
   if (!model) return null;
-  const provider = providers.find((p) => (Array.isArray(p.models) ? p.models : []).includes(model));
+  const combo = isComboModel(model) ? combos.find((c) => comboModelId(c.id) === model) : undefined;
+  const provider = combo ? undefined : providers.find((p) => (Array.isArray(p.models) ? p.models : []).includes(model));
   const key = provider ? `${provider.id}::${model}` : null;
   const entry = key ? results[key] : undefined;
   const checking = key ? pending.has(key) : false;
@@ -156,7 +160,7 @@ export function ModelBadge({ model, withBar }: { model: string | null | undefine
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
       <span className={`model-badge st-${status}`} title={tooltip}>
         <span className="dot" />
-        {model}
+        {combo ? combo.name : model}
       </span>
       {withBar && provider && (
         <span className="model-health">
@@ -167,7 +171,7 @@ export function ModelBadge({ model, withBar }: { model: string | null | undefine
   );
 }
 
-export const MessageBubble = memo(function MessageBubble({ msg, fresh, variant, onPickVariant, onOpenFile, onDelete, onEdit, onRegen, regenLabel, streaming, youLabel, editLabel, saveResendLabel, cancelLabel, deleteLabel, onSaveChapter, savedToChapter, onSaveNote, savedToNote, tokensLabel, thinkMs, thinkingDisplay }: {
+export const MessageBubble = memo(function MessageBubble({ msg, fresh, variant, onPickVariant, onOpenFile, onDelete, onEdit, onRegen, regenLabel, streaming, youLabel, editLabel, saveResendLabel, cancelLabel, deleteLabel, onSaveChapter, savedToChapter, onSaveNote, savedToNote, tokensLabel, thinkMs, thinkingDisplay, showSlop }: {
   fresh?: boolean;
   /** Set when this reply is one of several answers to the same user turn. */
   variant?: { parentId: string; ids: string[]; index: number };
@@ -193,8 +197,14 @@ export const MessageBubble = memo(function MessageBubble({ msg, fresh, variant, 
   onSaveNote?: (msg: Message) => void;
   savedToNote?: boolean;
   tokensLabel?: string;
+  /** Agent workspace: show the local AI Slop score for this reply. */
+  showSlop?: boolean;
 }) {
   const t = useT();
+  const slop = useMemo(
+    () => (showSlop && msg.role === 'assistant' && msg.content.trim() ? scoreAiSlop(msg.content) : null),
+    [showSlop, msg.role, msg.content]
+  );
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(msg.content);
   const html = useMarkdown(msg.content);
@@ -224,6 +234,15 @@ export const MessageBubble = memo(function MessageBubble({ msg, fresh, variant, 
           {!isUser && (msg.tokens_cached ?? 0) > 0 && (
             <span className="tok-chip cached" title={t('chat.cachedHint')}>
               {t('chat.cached').replace('{n}', fmtTokens(msg.tokens_cached))}
+            </span>
+          )}
+          {slop && (
+            <span
+              className={`msg-slop is-${slop.label}`}
+              data-slop-score={slop.score}
+              title={t('chat.slopHint').replace('{score}', String(slop.score)).replace('{label}', t('writing.slop.label.' + slop.label))}
+            >
+              <Icon name="sparkle" size={10} /> {t('agent.slopBadge')} {slop.score}
             </span>
           )}
           <span className="msg-time">{relativeTime(msg.created_at, t)}</span>

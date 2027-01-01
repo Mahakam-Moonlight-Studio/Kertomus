@@ -329,15 +329,17 @@ export function Sidebar() {
           </button>
         </div>
         {!writingDesk && (<div className="new-buttons">
-          <button className="primary" onClick={newChat}><Icon name="plus" size={14} /> {t('app.newChat')}</button>
-          <button onClick={newFolder} title={t('app.newFolder')}><Icon name="folderPlus" size={15} /></button>
+          <button type="button" className="primary" onClick={() => { void newChat(); }}><Icon name="plus" size={14} /> {t('app.newChat')}</button>
+          <button type="button" className="new-folder-btn" onClick={() => { void newFolder(); }} title={t('app.newFolder')} aria-label={t('app.newFolder')}>
+            <Icon name="folderPlus" size={14} /> <span>{t('app.newFolder')}</span>
+          </button>
         </div>)}
       </div>
       {!writingDesk && (<div className="sidebar-search">
-        <Icon name="search" size={14} style={{ position: 'absolute', margin: 8, pointerEvents: 'none', opacity: 0.55 }} />
+        <span className="sidebar-search-ic" aria-hidden="true"><Icon name="search" size={14} /></span>
         <input ref={searchRef} value={q} placeholder={t('app.search')} onChange={(e) => setQ(e.target.value)} aria-label={t('app.search')} />
         {q && (
-          <button className="small ghost clear-btn" aria-label={t('app.clearSearch')} onClick={() => { setQ(''); searchRef.current?.focus(); }}>
+          <button type="button" className="small ghost clear-btn" aria-label={t('app.clearSearch')} onClick={() => { setQ(''); searchRef.current?.focus(); }}>
             <Icon name="x" size={13} />
           </button>
         )}
@@ -667,8 +669,8 @@ export function Sidebar() {
           <Icon name="heart" size={14} /> {t('about.donate')}
         </button>
         <div className="row">
-          <button onClick={() => navigate('settings')}><Icon name="settings" size={14} /> {t('app.settings')}</button>
-          <button onClick={() => useUiOpenPalette()} title={t('app.palette')}>Ctrl+K</button>
+          <button type="button" onClick={() => navigate('settings')}><Icon name="settings" size={14} /> {t('app.settings')}</button>
+          <button type="button" className="palette-key" onClick={() => useUiOpenPalette()} title={t('app.palette')} aria-label={t('app.palette')}>Ctrl+K</button>
         </div>
         <div className="row">
           <button onClick={() => navigate('guide')}><Icon name="book" size={14} /> {t('guide.title')}</button>

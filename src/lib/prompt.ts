@@ -12,6 +12,7 @@
  */
 import { buildAttachmentPrompt, type AttachmentLike } from './chatFiles';
 import { isLocalEndpoint } from './modelCaps';
+import { buildDeslopGuardBlock } from './deSlop';
 
 /**
  * Pick the agent.md lane for a provider. Local model hosts get the lean file;
@@ -101,6 +102,8 @@ export interface BuildSystemPromptOptions {
   notes?: PromptNote[];
   /** Web research is ON for this chat (search + fetch, no agent loop). */
   webSearch?: boolean;
+  /** Anti-slop guard is ON for this Agent chat (Writing/Agent de-slop). */
+  deslop?: boolean;
   /** Canon for a bound project, injected when agent mode is off. */
   bible?: Array<{ title: string; category?: string | null; content: string }>;
   /** Tool names from connected MCP servers (Task 13); listed only when present. */
@@ -438,6 +441,8 @@ export function buildSystemPrompt(opts: BuildSystemPromptOptions): string {
     const kind = Number(opts.style.builtin) === 1 ? '' : ' (custom)';
     parts.push('# Reply style' + kind + '\n' + opts.style.content.trim());
   }
+
+  if (opts.deslop) parts.push(buildDeslopGuardBlock());
 
   // Agent protocol first, then the concrete tool names it should call.
   if (opts.agentMode) parts.push(buildAgentBlock());

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { Provider, Project, Folder, Chat, Message, Memory, Note, StoryEntry, Chapter, FlowBeat, PluginRow, SkillRow, AutomationRow, McpRow, AppInfo, UserPrompt, StyleRow, ModelCapsRecord } from './types';
+import { Provider, Project, Folder, Chat, Message, Memory, Note, StoryEntry, Chapter, FlowBeat, PluginRow, SkillRow, AutomationRow, McpRow, AppInfo, UserPrompt, StyleRow, ModelCapsRecord, ComboRow } from './types';
+import { normalizeComboModels, normalizeStrategy } from './lib/combos';
 import { readPosition, writePosition } from './lib/uiPosition';
 import { deskForRoute, type DeskRoute } from './lib/desk';
 import { useUnreadStore } from './unreadStore';
@@ -241,7 +242,7 @@ interface SettingsState {
   modelOverrides: Record<string, ModelOverride>;
   /** Persisted capability probes + observed cache reuse, keyed `${providerId}::${model}`. */
   modelCaps: Record<string, ModelCapsRecord>;
-  /** simple hides advanced model params and the Extend group; nothing is removed. */
+  /** simple simplifies Chat and hides advanced settings; nothing is removed. */
   settingsMode: 'simple' | 'advanced';
   /** When on, the app aligns chat defaults with what the chosen model supports. */
   smartDefaults: boolean;
@@ -411,6 +412,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
 
 interface DataState {
   providers: Provider[];
+  combos: ComboRow[];
   projects: Project[];
   folders: Folder[];
   chats: Chat[];
@@ -473,8 +475,20 @@ function persistPosition(state: Pick<DataState, 'route' | 'activeChatId' | 'acti
   writePosition({ route: state.route, activeChatId: state.activeChatId, activeProjectId: state.activeProjectId });
 }
 
+function normCombo(c: any): ComboRow {
+  return {
+    id: String(c?.id || ''),
+    name: String(c?.name || 'Combo'),
+    strategy: normalizeStrategy(c?.strategy),
+    models: normalizeComboModels(c?.models),
+    created_at: c?.created_at,
+    updated_at: c?.updated_at
+  };
+}
+
 export const useData = create<DataState>((set, get) => ({
   providers: [],
+  combos: [],
   projects: [],
   folders: [],
   chats: [],
@@ -507,8 +521,9 @@ export const useData = create<DataState>((set, get) => ({
   setNotesChatFilter(chatId) { set({ notesChatFilter: chatId || null }); },
   async load() {
     try {
-      const [providers, projects, folders, chats, memories, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers, notes] = await Promise.all([
+      const [providers, combos, projects, folders, chats, memories, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers, notes] = await Promise.all([
         dbCall<Provider[]>('listProviders'),
+        dbCall<ComboRow[]>('listCombos').catch(() => [] as ComboRow[]),
         dbCall<Project[]>('listProjects'),
         dbCall<Folder[]>('listFolders'),
         dbCall<Chat[]>('listChats'),
@@ -531,7 +546,7 @@ export const useData = create<DataState>((set, get) => ({
         ? current.activeChatId : null;
       const activeProjectId = current.activeProjectId && projects.some((p) => p.id === current.activeProjectId)
         ? current.activeProjectId : null;
-      set({ providers: providers.map(normProvider), projects, folders, chats, memories, notes, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers, activeChatId, activeProjectId });
+      set({ providers: providers.map(normProvider), combos: (combos || []).map(normCombo), projects, folders, chats, memories, notes, story, chapters, flowBeats, userPrompts, styles, plugins, skills, automations, mcpServers, activeChatId, activeProjectId });
       // Prune persisted per-id maps once per load: rows deleted outside the app
       // (or by a previous session) used to linger in localStorage forever.
       try {

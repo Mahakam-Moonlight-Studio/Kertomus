@@ -26,6 +26,7 @@ const check = (name, ok, extra = '') => {
 const LABELS = {
   'settings.models': 'Models',
   'settings.providers': 'AI Providers',
+  'settings.combos': 'Combos',
   'settings.behavior': 'Chat Behavior',
   'settings.appearance': 'Appearance',
   'settings.usage': 'Usage',
@@ -74,7 +75,7 @@ const advanced = visibleSections('advanced');
 check('visibility: simple hides plugins/automations/mcp',
   !simple.includes('plugins') && !simple.includes('automations') && !simple.includes('mcp'));
 check('visibility: simple keeps the daily-driver sections',
-  ['general', 'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd', 'appearance', 'memory', 'usage', 'data', 'support', 'about']
+  ['general', 'providers', 'combos', 'models', 'behavior', 'styles', 'skills', 'agentmd', 'appearance', 'memory', 'usage', 'data', 'support', 'about']
     .every((s) => simple.includes(s)));
 check('visibility: advanced shows every section', advanced.length === SETTINGS_SECTIONS.length);
 
@@ -94,9 +95,16 @@ const idHits = searchSettings('kunci', t, 'advanced');
 check('search: Indonesian keywords work before the UI is localized',
   idHits.some((h) => h.entry.section === 'providers'), idHits.map((h) => h.entry.id).join(','));
 
+const comboHits = searchSettings('combo', t, 'simple');
+check('search: combos are reachable from settings search',
+  comboHits.some((h) => h.entry.id === 'set-combos-list' && h.entry.section === 'combos'),
+  comboHits.map((h) => h.entry.id).join(','));
+
 check('search: simple mode hides advanced-only controls',
   !searchSettings('top p', t, 'simple').some((h) => h.entry.id === 'set-top-p')
   && searchSettings('top p', t, 'advanced').some((h) => h.entry.id === 'set-top-p'));
+check('search: Advance mode is reachable from settings search',
+  searchSettings('advance mode', t, 'simple').some((h) => h.entry.id === 'set-advance-mode'));
 
 check('search: simple mode never surfaces the Extend group',
   searchSettings('plugin', t, 'simple').length === 0
@@ -112,9 +120,10 @@ check('reset: appearance restores theme, accent and font',
   SECTION_DEFAULTS.appearance?.theme === 'system'
   && SECTION_DEFAULTS.appearance?.accent === '#7c5cff'
   && SECTION_DEFAULTS.appearance?.chatFontSize === 14);
-check('reset: general restores language and layout without touching appearance',
+check('reset: general restores language, layout and simple Chat controls without touching appearance',
   SECTION_DEFAULTS.general?.lang === 'en'
   && SECTION_DEFAULTS.general?.uiScale === 1
+  && SECTION_DEFAULTS.general?.settingsMode === 'simple'
   && SECTION_DEFAULTS.appearance?.uiScale === undefined);
 check('reset: models clears the default ref and overrides',
   SECTION_DEFAULTS.models?.defaultModelRef === null

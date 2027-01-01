@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData, useSettings, useUi, dbCall, uid, runAutomations } from '../store';
-import { Provider, StoryPlanRow } from '../types';
+import { Provider, StoryPlanRow, ComboRow } from '../types';
+import { comboModelId, enabledCombos, pickableModelIds, resolveModelSelection } from '../lib/combos';
 import { useT } from '../i18nReact';
 import { Icon } from './Icons';
 import { ModelPicker } from './ModelPicker';
@@ -42,13 +43,12 @@ function loadBrief(lang: Lang): StoryBrief {
   return { ...DEFAULT_BRIEF, language: lang === 'id' ? 'id' : 'en' };
 }
 
-function modelsOf(providers: Provider[]): string[] {
-  return Array.from(new Set(providers.filter((p) => p.enabled).flatMap((p) => (Array.isArray(p.models) ? p.models : []))));
+function modelsOf(providers: Provider[], combos: ComboRow[]): string[] {
+  return pickableModelIds(providers, combos);
 }
 
-function providerFor(providers: Provider[], model: string | null): Provider | null {
-  if (!model) return null;
-  return providers.find((p) => p.enabled && (Array.isArray(p.models) ? p.models : []).includes(model)) || null;
+function providerFor(providers: Provider[], combos: ComboRow[], model: string | null): Provider | null {
+  return resolveModelSelection(model, providers, combos).provider;
 }
 
 // ---------------------------------------------------------------- fragments --
@@ -137,8 +137,8 @@ export function StoryAgentView() {
   const t = useT();
   const ui = useUi();
   const settings = useSettings();
-  const { providers, setActiveProject, navigate } = useData();
-  const allModels = useMemo(() => modelsOf(providers), [providers]);
+  const { providers, combos, setActiveProject, navigate } = useData();
+  const allModels = useMemo(() => modelsOf(providers, combos), [providers, combos]);
 
   const [brief, setBrief] = useState<StoryBrief>(() => loadBrief(settings.lang));
   const [step, setStep] = useState(1);
@@ -162,7 +162,7 @@ export function StoryAgentView() {
   const [created, setCreated] = useState<{ id: string; name: string; entries: number; chapters: number; beats: number } | null>(null);
 
   const lang = settings.lang;
-  const provider = providerFor(providers, model);
+  const provider = providerFor(providers, combos, model);
   // Persist the brief locally so a crash / navigation never loses the options.
   useEffect(() => {
     try { localStorage.setItem(BRIEF_KEY, JSON.stringify(brief)); } catch { /* storage full */ }
@@ -205,7 +205,8 @@ export function StoryAgentView() {
   }
 
   async function callAgent(label: Busy, system: string, user: string): Promise<string> {
-    const p = providerFor(useData.getState().providers, model);
+    const state = useData.getState();
+    const p = providerFor(state.providers, state.combos, model);
     if (!p) { ui.toast(t('agent.noModel'), 'error'); throw new Error(t('agent.noModel')); }
     const reqId = 'agent-' + uid();
     reqRef.current = reqId;
@@ -251,7 +252,7 @@ export function StoryAgentView() {
 
   async function generatePremises() {
     if (busy || reqRef.current) return;
-    if (!model || !providerFor(providers, model)) { ui.toast(t('agent.noModel'), 'error'); return; }
+    if (!model || !providerFor(providers, combos, model)) { ui.toast(t('agent.noModel'), 'error'); return; }
     setError(null);
     try {
       const prompt = premisePrompt(brief);
@@ -455,6 +456,8 @@ export function StoryAgentView() {
           {allModels.length > 0 ? (
             <ModelPicker
               providers={providers}
+              combos={enabledCombos(combos, providers)}
+              onPickCombo={(c) => setModel(comboModelId(c.id))}
               value={model}
               onPick={(m) => setModel(m)}
               triggerClassName="model-picker-trigger agent-model-trigger"

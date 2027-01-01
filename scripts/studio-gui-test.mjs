@@ -92,12 +92,24 @@ async function connectCdp(port) {
   return {
     send,
     async evalJS(expr) {
-      const r = await withTimeout(
-        send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, userGesture: true }),
-        25000, expr.slice(0, 80)
-      );
-      if (r.exceptionDetails) throw new Error('page error: ' + String(r.exceptionDetails.exception?.description || r.exceptionDetails.text).slice(0, 300));
-      return r.result?.value;
+      let last;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const r = await withTimeout(
+            send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, userGesture: true }),
+            25000, expr.slice(0, 80)
+          );
+          if (r.exceptionDetails) throw new Error('page error: ' + String(r.exceptionDetails.exception?.description || r.exceptionDetails.text).slice(0, 300));
+          return r.result?.value;
+        } catch (e) {
+          last = e;
+          // Electron/CDP occasionally drops an awaited evaluate promise at
+          // runtime; retry that transport error instead of failing the suite.
+          if (!/Promise was collected|Execution context was destroyed/i.test(String(e && e.message || e))) throw e;
+          await sleep(500);
+        }
+      }
+      throw last;
     },
     async shot(file) {
       fs.mkdirSync(OUT, { recursive: true });

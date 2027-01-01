@@ -196,15 +196,15 @@ export function TextDumpView() {
 
   return (
     <div className="page dump-page">
-      <header className="dump-head">
-        <div className="dump-title">
-          <span className="dump-title-icon"><Icon name="trash" size={18} /></span>
+      <header className="dump-head desk-head">
+        <div className="desk-head-main dump-title">
+          <span className="desk-title-icon dump-title-icon" aria-hidden="true"><Icon name="trash" size={18} /></span>
           <div>
-            <h1>{t('dump.title')}</h1>
-            <p className="sub">{t('dump.sub')}</p>
+            <h1 className="desk-title">{t('dump.title')}</h1>
+            <p className="desk-sub">{t('dump.sub')}</p>
           </div>
         </div>
-        <div className="dump-head-actions">
+        <div className="dump-head-actions desk-actions">
           <span className="dump-count">{t('dump.count').replace('{n}', String(rows.length))}</span>
           <button className="small danger" disabled={!rows.length || busy !== null} onClick={() => { void deleteAll(); }}>
             <Icon name="trash" size={13} /> {t('dump.deleteAll')}
@@ -224,7 +224,7 @@ export function TextDumpView() {
           </select>
           <div className="dump-search">
             <Icon name="search" size={13} />
-            <input value={q} placeholder={t('dump.searchPh')} onChange={(e) => setQ(e.target.value)} />
+            <input value={q} placeholder={t('dump.searchPh')} aria-label={t('dump.searchPh')} onChange={(e) => setQ(e.target.value)} />
           </div>
         </div>
         <div className="dump-selectbar">

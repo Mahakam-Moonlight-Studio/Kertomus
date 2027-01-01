@@ -47,5 +47,10 @@ check('large fallback still shows the edit', added(big).includes('changed700') &
 const counts = diffCounts(d);
 check('counts add/remove words', counts.added === 3 && counts.removed === 3, `${counts.added}/${counts.removed}`);
 
+const spaced = diffWords('The harbour was quiet. Too quiet.', 'The docks lay still. Far too still.');
+const spacedDel = spaced.filter((p) => p.kind === 'del').map((p) => p.text).join('');
+const spacedAdd = spaced.filter((p) => p.kind === 'add').map((p) => p.text).join('');
+check('edits keep word spacing so inline marks do not glue words', spacedDel.startsWith('harbour ') && spacedAdd.startsWith('docks ') && /quiet\. /.test(spacedDel), `-${spacedDel}/+${spacedAdd}`);
+
 console.log(`\n${fail === 0 ? `ALL DIFF TESTS PASSED (${pass})` : `${fail} CHECK(S) FAILED`}`);
 process.exit(fail === 0 ? 0 : 1);

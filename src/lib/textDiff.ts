@@ -17,7 +17,9 @@ const MAX_TOKENS = 1100;
 const MAX_CELLS = 700_000;
 
 function tokenize(text: string): string[] {
-  return String(text || '').match(/\s+|[^\s]+/g) || [];
+  // Keep trailing whitespace on each word so inline <del>/<ins> marks never
+  // glue a removed word to its replacement.
+  return String(text || '').match(/[^\s]+\s*|\s+/g) || [];
 }
 
 function push(parts: DiffPart[], kind: DiffKind, text: string): void {

@@ -32,7 +32,7 @@
 Kertomus adalah studio chat dan cerita yang lokal-first. Chat, proyek, story bible, dan pengaturanmu tersimpan dalam satu file SQLite di mesinmu — hanya permintaan ke model yang keluar dari aplikasi.
 
 ## 1. Tambah provider
-Buka Settings → AI Providers lalu pakai **Smart setup** (pilih preset → tempel key → tes) atau tambah provider manual.
+Buka Settings → AI Providers lalu pakai **Smart setup** (pilih preset → tempel key → tes), pilih kartu preset di galeri, atau tambah provider kustom yang kompatibel OpenAI/Anthropic. Untuk mencoba beberapa model di bawah satu nama, buat **Combo** di Settings → AI → Combos lalu pilih Fallback atau Round Robin.
 
 Setiap baris provider butuh:
 - **Base URL** — akar API, misalnya `https://api.openai.com/v1`.
@@ -183,7 +183,7 @@ Mulai dari templat (Kosong, Line editor, Beta reader, Worldbuilding) atau impor 
 ## Kontrol per chat
 Composer menampilkan chip `Skill n` saat ada skill aktif. Popover-nya menaruh skill untuk desk **Chat** atau **Agent** di atas, lalu melipat desk lain ke *Desk lain* — skill yang sudah aktif dari desk lain tetap muncul di sana, jadi filter tidak pernah menyembunyikannya. Mematikan satu menyimpan id-nya di daftar pengecualian chat tersebut.
 
-Workspace **Menulis** tidak punya baris chat, jadi editor AI-nya memakai skill kategori Menulis yang aktif secara global; header editor menampilkan jumlahnya.
+Workspace **Menulis** tidak punya baris chat, jadi editor AI-nya memakai skill kategori Menulis yang aktif secara global. Di kedalaman chat **Lanjutan** kamu bisa mengatur skill tersebut, mode kerja, serta konteks Kitab Cerita/catatan untuk sesi ini; **Sederhana** hanya menampilkan aksi cepat dan kotak tanya.
 
 ## Skill Lab
 Buka skill di Settings → Skills untuk melihat **Skill Lab**:
@@ -247,6 +247,13 @@ Story bible bersifat per proyek: karakter, lokasi, item, faksi, lore, timeline, 
 ## Entri
 Setiap entri punya **jenis**, **judul**, **isi** (markdown), **tag**, dan **tautan** opsional ke entri lain. Satu fakta per entri membuat pencarian bekerja — satu entri "segala hal tentang perang" sulit dicari dan cepat basi.
 
+## Tampilan Daftar dan Peta
+Kitab Cerita punya dua tampilan yang bisa diganti dari toolbar.
+- **Daftar** mempertahankan rel pustaka: tab kategori, pencarian, Entri baru dan Impor, progres, serta editor dengan pratinjau Markdown, lampiran, dan tautan.
+- **Peta** menggambar mind map: proyek di tengah, satu hub per kategori, dan setiap entri di sekitar hub-nya. Garis antarentri adalah tautan nyata yang tersimpan di entri. Seret simpul untuk menata, seret kanvas untuk menggeser, gulir untuk memperbesar, dan pakai Sesuaikan tampilan atau Atur ulang tata letak saat penuh.
+- Pakai **Tautkan entri** untuk menghubungkan dua simpul: klik entri pertama, lalu tujuan. Hapus tautan dari inspector atau dari entri di tampilan Daftar. Klik simpul untuk membuka inspector berisi pratinjau, tag, dan tautan; **Edit entri** kembali ke Daftar dengan entri itu terbuka.
+- Chip kategori menyembunyikan atau menampilkan kategori, pencarian menyaring peta, dan posisi simpul diingat per proyek di perangkat ini.
+
 ## Tools yang dipakai model
 Saat tools aktif, model bisa `search_story`, `read_story_bible`, `create_story_entry`, dan `update_story_entry`. Penulisan mengembalikan ringkasan perubahan dan tampilan menyegarkan diri.
 
@@ -265,9 +272,29 @@ Chat yang terikat proyek mendapat deskripsi proyek sebagai konteks. Tarik entri 
 Bab menyimpan naskah sesungguhnya. Setiap bab punya judul, isi, status (`draft`, `revising`, `done`), posisi, dan jumlah kata.
 
 ## Menulis di aplikasi
-Editor menyimpan saat kamu menekan **Simpan** — tidak ada penulisan diam-diam di tengah kalimat. Setiap simpan menyimpan snapshot teks sebelumnya.
+Setiap bab adalah tumpukan blok paragraf. Tekan **Enter** untuk memecah blok di posisi kursor, tempel teks dengan baris kosong untuk memecahnya menjadi beberapa blok, dan pakai **Tambah paragraf** di akhir naskah. **Simpan** dan simpan otomatis menjaga snapshot teks bab sebelumnya; menerapkan edit AI langsung menyimpan.
+
+Papan punya empat tab kanvas:
+- **Pratinjau** merender bab sebagai Markdown yang sudah disanitasi dan menampilkan skor AI Slop beserta pola yang cocok.
+- **Bab** adalah editor blok paragraf dengan diff kata langsung.
+- **Kosong** adalah kanvas ketik biasa; baris kosong memisahkan teks menjadi blok paragraf saat kamu mengetik, dan paragraf di posisi kursor menjadi target AI.
+- **Agent** adalah kanvas Markdown dengan toolbar format (tebal, miring, judul, coret, kutipan, daftar poin, daftar nomor, kode inline, tautan, pemisah). Formatnya tampil di Pratinjau.
+
+## Kedalaman chat dan AI Slop
+Editor AI terbuka dalam mode **Sederhana** (aksi cepat + kotak tanya). **Lanjutan** menambah **Mode** kerja untuk pertanyaanmu sendiri, toggle **Skill** menulis per sesi, dan toggle konteks Kitab Cerita/catatan. Lencana di sebelah tab kanvas menampilkan **skor AI Slop** lokal 0–100 (Rendah/Sedang/Tinggi), dan Pratinjau menampilkan nama pola, kategori dan jumlah kemunculannya plus rincian 60/25/15 (kata slop, kontras, trigram) dari EQ-Bench Creative Writing. Skor ini menandai kebiasaan menulis, bukan siapa penulisnya; satu temuan wajar. Pola diadaptasi dari [FeedHive/ai-slop-detector](https://github.com/FeedHive/ai-slop-detector) (MIT) dan [sam-paech/slop-score](https://github.com/sam-paech/slop-score) (MIT), dengan padanan bahasa Indonesia lokal; penghitungan tidak mengirim data keluar perangkat.
+
+**De-slop** di baris aksi menulis ulang paragraf target dengan protokol dua tahap tinjau-lalu-tulis-ulang dari [blader/humanizer](https://github.com/blader/humanizer), [Nanako0129/sepia](https://github.com/Nanako0129/sepia) dan skill de-slop MIT lain. **Humanize** menambah penjaga anti-slop yang lebih singkat. Di mode **Agent**, toggle **De-slop** pada composer menambahkan penjaga itu ke system prompt Agent untuk draf dan revisi, dan balasan asisten menampilkan chip skor slop lokal. Sakelarnya diingat di perangkat ini dan mulai dalam keadaan mati.
+
+Tombol **Thinking** di bawah aksi cepat menyalakan reasoning untuk bagian panjang; pilihannya diingat antar sesi dan mengikuti kemampuan reasoning model (tersembunyi atau nonaktif jika tidak didukung, `?` jika belum terverifikasi).
+
+Bab, Text Dump, catatan rencana, dan Statistik menulis berbagi masthead meja 1.3.8 yang sama dengan plakat ikon, panel berbingkai, dan kontrol yang menumpuk di bawah 980px.
 
 **Riwayat** membuka Timeline Revisi bab: semua snapshot tersimpan dan setiap bagian teks yang tergeser oleh edit AI, terbaru dulu. Buka satu baris untuk melihat diff sebelum/sesudah dengan jumlah kata yang ditambah/dihapus, salin salah satu sisi, atau pulihkan. Saat memulihkan snapshot, teks yang sekarang disimpan dulu ke riwayat, jadi pemulihannya masih bisa dibatalkan. **Timeline** di atas halaman Bab menampilkan garis waktu yang sama untuk seluruh naskah, lengkap dengan saringan bab. Board Writing punya tombol yang sama di sebelah Simpan.
+
+## Editor AI paragraf
+Editor AI di kanan adalah chat untuk bab yang sedang terbuka. Klik satu blok paragraf untuk menjadikannya target. Pilih **Kritik**, **Humanize**, **De-slop**, **Parafrase**, **Padat**, **Perluas**, **Pendekkan**, **Dramatis**, **Poles** atau **Lanjutkan**, atau tulis permintaanmu sendiri. Setiap permintaan hanya membawa paragraf target dan konteks proyek, jadi model tidak pernah menulis ulang sisa bab.
+
+Saat jawaban mengalir, blok target menampilkan diff kata di tempat: kata yang ditambah berwarna hijau dan bergaris bawah, kata yang dihapus berwarna merah dengan garis coret, dan bloknya mendapat lencana **Ditambah**, **Diedit** atau **Dihapus**. **Ganti paragraf** hanya menukar blok itu dan menyimpan teks yang tergeser ke **Text Dump**; **Sisipkan setelah** menambah blok baru di bawah target; **Sisipkan paragraf** mengisi blok kosong atau memulai blok baru. **Kritik** mengembalikan umpan balik tanpa menyentuh prosa. **Stop** menyimpan hasil sebagian, dan **Sembunyikan pratinjau** mengembalikan paragraf yang bisa diedit. Setiap bab menyimpan percakapannya sendiri selama aplikasi terbuka.
 
 ## Dengan model
 Minta satu adegan dan model bisa `create_chapter`, `update_chapter`, `append_to_chapter`, dan `read_chapter`. Menambahkan lebih aman daripada menulis ulang: tulisanmu tidak tersentuh.
@@ -357,7 +384,7 @@ Pengaturan dikelompokkan berdasarkan tujuanmu, bukan model data:
 - **AI** — provider, model, perilaku.
 - **Chat** — gaya, skill, agent.md.
 - **Tampilan** — tema (ikut sistem secara bawaan), aksen, font antarmuka, ukuran font bacaan, dan gerak.
-- **Umum** — bahasa, skala UI, kepadatan, radius sudut, dan ringkasan studio.
+- **Umum** — bahasa, Mode lanjutan, skala UI, kepadatan, radius sudut, dan ringkasan studio.
 - **Data** — library, snapshot Time Machine, memori, penggunaan, backup, dan reset.
 - **Ekstensi** — plugin, automasi, MCP *(mode lanjutan)*.
 - **Tentang** — versi, lokasi data, vault kredensial, panduan.
@@ -369,7 +396,7 @@ Kotak pencarian di atas nav menemukan kontrol, bukan hanya bagian: ketik `cache`
 Umum → Bahasa mengganti antarmuka antara English (US), English (UK), English 1700-an, Bahasa Indonesia, Español, हिन्दी, 日本語, dan Bahasa Bajak Laut. English (UK) memakai ejaan Britania. Semua bahasa sudah keluar dari beta: studio proyek, rel menulis, dan pembacaan Kitab Cerita ikut diterjemahkan, dan label lanjutan yang belum diterjemahkan jatuh ke bahasa Inggris tanpa lencana. Bajak Laut dan English 1700-an adalah gaya bicara, jadi dokumen dan EPUB yang diekspor tetap bertag bahasa Inggris.
 
 ## Sederhana vs lanjutan
-Mode sederhana menyembunyikan parameter model lanjutan dan grup Ekstensi. Tidak ada yang dihapus — *Tampilkan pengaturan lanjutan*, juga di palette, mengembalikan semuanya, dan pilihannya diingat.
+Mode sederhana adalah bawaan. Chat tetap tenang: header menampilkan judul, model, dan menu chat; layar kosong menawarkan dua saran; dan composer menyisakan kotak pesan, lampiran proyek, pemilih model, dan tombol kirim. Aktifkan **Mode lanjutan** di Settings → General (atau pakai *Tampilkan pengaturan lanjutan* di footer Pengaturan atau palette) untuk menampilkan tools, riset web, mode kerja, thinking, skill, pemilih gaya, perkiraan draf, dan header lengkap. Mode lanjutan juga menampilkan parameter model lanjutan dan grup Ekstensi. Tidak ada yang dihapus, dan pilihannya diingat.
 
 ## Skala dan tampilan
 *Skala UI* di Settings → general memperbesar seluruh antarmuka dan baru berlaku saat slider dilepas, jadi menarik ke skala lebih kecil tetap mulus. *Tema*, *Font antarmuka*, *Warna aksen*, *Ukuran font chat*, dan *Gerak* di Settings → Appearance langsung berlaku dan disimpan lokal.

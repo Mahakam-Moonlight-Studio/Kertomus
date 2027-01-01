@@ -129,7 +129,7 @@ export function NewProjectModal({
     <Modal
       title={t('projects.newTitle')}
       onClose={() => { if (!busy) onClose(); }}
-      width={820}
+      width={900}
       footer={(
         <>
           <button className="ghost" onClick={onClose} disabled={busy}>{t('confirm.cancel')}</button>
@@ -142,6 +142,7 @@ export function NewProjectModal({
     >
       <div className="np-layout">
         <aside className="np-cover-col">
+          <div className="np-cover-label">{t('projects.cover')}</div>
           <BookCover project={preview} size="lg" />
           <div className="np-cover-actions">
             <button className="small" onClick={() => { void pickCover(); }} disabled={picking}>
@@ -157,9 +158,10 @@ export function NewProjectModal({
         <div className="np-form">
           <p className="np-sub">{t('projects.newSub')}</p>
 
-          <div className="field">
-            <label>{t('projects.name')}</label>
+          <div className="np-field">
+            <label htmlFor="np-name">{t('projects.name')}</label>
             <input
+              id="np-name"
               value={draft.name}
               onChange={(e) => set('name', e.target.value)}
               placeholder={t('projects.namePh')}
@@ -169,40 +171,42 @@ export function NewProjectModal({
             />
           </div>
 
-          <div className="grid-2">
-            <div className="field" style={{ margin: 0 }}>
-              <label>{t('projects.genre')}</label>
-              <input
-                list="np-genres"
-                value={draft.genre}
-                onChange={(e) => set('genre', e.target.value)}
-                placeholder={t('projects.genrePh')}
-                maxLength={60}
-              />
-              <datalist id="np-genres">
-                {GENRES.map((g) => <option key={g} value={t('genre.' + g)} />)}
-              </datalist>
-              <div className="hint">{t('projects.genreHint')}</div>
-            </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label>{t('projects.description')}</label>
-              <input
-                value={draft.description}
-                onChange={(e) => set('description', e.target.value)}
-                placeholder={t('projects.taglinePh')}
-                maxLength={200}
-              />
-            </div>
+          <div className="np-field">
+            <label htmlFor="np-genre">{t('projects.genre')}</label>
+            <input
+              id="np-genre"
+              list="np-genres"
+              value={draft.genre}
+              onChange={(e) => set('genre', e.target.value)}
+              placeholder={t('projects.genrePh')}
+              maxLength={60}
+            />
+            <datalist id="np-genres">
+              {GENRES.map((g) => <option key={g} value={t('genre.' + g)} />)}
+            </datalist>
+            <div className="hint">{t('projects.genreHint')}</div>
           </div>
 
-          <div className="field">
-            <label>{t('projects.format')}</label>
-            <div className="np-seg">
+          <div className="np-field">
+            <label htmlFor="np-description">{t('projects.description')}</label>
+            <input
+              id="np-description"
+              value={draft.description}
+              onChange={(e) => set('description', e.target.value)}
+              placeholder={t('projects.taglinePh')}
+              maxLength={200}
+            />
+          </div>
+
+          <div className="np-field">
+            <span className="np-field-label" id="np-format-label">{t('projects.format')}</span>
+            <div className="np-seg np-seg-format" role="group" aria-labelledby="np-format-label">
               {FORMATS.map((f) => (
                 <button
                   key={f}
                   type="button"
                   className={draft.format === f ? 'on' : ''}
+                  aria-pressed={draft.format === f}
                   onClick={() => set('format', f)}
                 >
                   {t('projects.format.' + f)}
@@ -211,24 +215,34 @@ export function NewProjectModal({
             </div>
           </div>
 
-          <div className="grid-2">
-            <div className="field" style={{ margin: 0 }}>
-              <label>{t('projects.targetChapters')}</label>
+          <div className="np-row">
+            <div className="np-field">
+              <label htmlFor="np-chapters">{t('projects.targetChapters')}</label>
               <div className="np-stepper">
-                <button type="button" onClick={() => set('targetChapters', Math.max(0, draft.targetChapters - 1))} aria-label="-">−</button>
+                <button
+                  type="button"
+                  onClick={() => set('targetChapters', Math.max(0, draft.targetChapters - 1))}
+                  aria-label={`${t('projects.targetChapters')} −`}
+                >−</button>
                 <input
+                  id="np-chapters"
                   type="number"
                   min={0}
                   max={999}
                   value={draft.targetChapters}
                   onChange={(e) => set('targetChapters', Math.max(0, Math.min(999, Number(e.target.value) || 0)))}
                 />
-                <button type="button" onClick={() => set('targetChapters', Math.min(999, draft.targetChapters + 1))} aria-label="+">+</button>
+                <button
+                  type="button"
+                  onClick={() => set('targetChapters', Math.min(999, draft.targetChapters + 1))}
+                  aria-label={`${t('projects.targetChapters')} +`}
+                >+</button>
               </div>
             </div>
-            <div className="field" style={{ margin: 0 }}>
-              <label>{t('projects.targetWords')}</label>
+            <div className="np-field">
+              <label htmlFor="np-words">{t('projects.targetWords')}</label>
               <input
+                id="np-words"
                 type="number"
                 min={0}
                 step={1000}
@@ -237,13 +251,23 @@ export function NewProjectModal({
               />
             </div>
           </div>
-          <div className="hint" style={{ marginTop: -8 }}>{t('projects.targetWordsHint')}</div>
+          <div className="hint np-hint-tight">{t('projects.targetWordsHint')}</div>
 
-          <div className="field">
-            <label>{t('projects.rating')}</label>
-            <select value={draft.rating} onChange={(e) => set('rating', e.target.value as ContentRating)}>
-              {RATINGS.map((r) => <option key={r} value={r}>{t('projects.rating.' + r)}</option>)}
-            </select>
+          <div className="np-field">
+            <span className="np-field-label" id="np-rating-label">{t('projects.rating')}</span>
+            <div className="np-seg np-seg-rating" role="group" aria-labelledby="np-rating-label">
+              {RATINGS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={draft.rating === r ? 'on' : ''}
+                  aria-pressed={draft.rating === r}
+                  onClick={() => set('rating', r)}
+                >
+                  {t('projects.rating.' + r)}
+                </button>
+              ))}
+            </div>
             <div className="hint">{t('projects.ratingHint')}</div>
           </div>
 

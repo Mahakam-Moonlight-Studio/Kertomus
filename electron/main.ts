@@ -9,6 +9,7 @@ import { settingsForRenderer } from './settingsPrivacy';
 import { SNAPSHOT_MAX, copySnapshotFile, listSnapshotFiles, snapshotDirectory, snapshotFilePath } from './snapshots';
 import { portableFileName, portableTarget, writePortableCopy } from './libraryExport';
 import { runGeneration, fetchModels, verifyModel, validateApiKey, probeCapabilities, ProviderConfig, ChatMessage, GenChunk } from './ai';
+import { runComboGeneration, type ComboRow } from './combos';
 import { PROVIDER_PRESETS, refreshPresets } from './presets';
 import { markThinkingRejected, recordCacheObservation, recordModelCaps } from './caps';
 import { loadPlugins, runPluginCommand, setNotify, listLoadedPlugins, runHook, wireDbHooks, log, getLogs } from './plugins';
@@ -525,14 +526,25 @@ secureHandle('db', (_e, op: string, payload?: any) => {
 
 secureHandle('ai:generate', async (_e, req: any) => {
   const reqId = String(req?.reqId || crypto.randomUUID());
+  const comboId = typeof req?.model === 'string' && req.model.startsWith('combo:') ? req.model.slice(6) : '';
   // Credentials come from the database, never from this payload: a compromised
   // renderer cannot redirect a saved provider (or use a key it never had).
-  const provider = resolveProvider(req?.provider);
-  if (!provider) {
-    return { ok: false, error: 'Unknown provider — choose one in Settings → AI Providers first.' };
-  }
-  if (isMetadataHost(provider.baseUrl)) {
-    return { ok: false, error: 'Refusing to contact a link-local/metadata address.' };
+  let combo: ComboRow | null = null;
+  let provider: ProviderConfig | null = null;
+  if (comboId) {
+    const rows = (handleDb('listCombos', {}) as any[]) || [];
+    combo = (rows.find((r) => r.id === comboId) || null) as ComboRow | null;
+    if (!combo) {
+      return { ok: false, error: 'Unknown combo — pick a model or create the combo again in Settings → Combos.' };
+    }
+  } else {
+    provider = resolveProvider(req?.provider);
+    if (!provider) {
+      return { ok: false, error: 'Unknown provider — choose one in Settings → AI Providers first.' };
+    }
+    if (isMetadataHost(provider.baseUrl)) {
+      return { ok: false, error: 'Refusing to contact a link-local/metadata address.' };
+    }
   }
   let aborted = false;
   aborts.set(reqId, () => { aborted = true; });
@@ -540,34 +552,53 @@ secureHandle('ai:generate', async (_e, req: any) => {
   if (req?.chatId) busyChats.add(req.chatId);
 
   try {
-    const result = await runGeneration(
-      {
-        provider,
-        model: req.model,
-        messages: req.messages,
-        temperature: req.temperature,
-        maxTokens: req.maxTokens,
-        topP: req.topP,
-        thinkingEnabled: req.thinkingEnabled,
-        thinkingBudget: req.thinkingBudget,
-        thinkingLevel: req.thinkingLevel,
-        toolsEnabled: req.toolsEnabled,
-        toolScope: req.toolScope,
-        allowedTools: req.allowedTools,
-        allowMcp: req.allowMcp,
-        webSearch: req.webSearch,
-        projectId: req.projectId,
-        chatId: req.chatId
-      },
-      (chunk: GenChunk) => send('ai:chunk', { reqId, chunk }),
-      isAborted
-    );
+    const base = {
+      messages: req.messages,
+      temperature: req.temperature,
+      maxTokens: req.maxTokens,
+      topP: req.topP,
+      thinkingEnabled: req.thinkingEnabled,
+      thinkingBudget: req.thinkingBudget,
+      thinkingLevel: req.thinkingLevel,
+      toolsEnabled: req.toolsEnabled,
+      toolScope: req.toolScope,
+      allowedTools: req.allowedTools,
+      allowMcp: req.allowMcp,
+      webSearch: req.webSearch,
+      projectId: req.projectId,
+      chatId: req.chatId
+    };
+    let result;
+    let usedProviderId = provider?.id || '';
+    let usedModel = req.model || '';
+    if (combo) {
+      const run = await runComboGeneration({
+        combo,
+        base,
+        resolveProvider: (id) => {
+          const p = resolveProvider({ id });
+          return p && !isMetadataHost(p.baseUrl) ? p : null;
+        },
+        generate: (opts, onChunk, isStopped) => runGeneration(opts, onChunk, isStopped),
+        onChunk: (chunk: GenChunk) => send('ai:chunk', { reqId, chunk }),
+        aborted: isAborted
+      });
+      result = run.result;
+      usedProviderId = run.provider.id;
+      usedModel = run.model;
+    } else {
+      result = await runGeneration(
+        { ...base, provider: provider!, model: req.model },
+        (chunk: GenChunk) => send('ai:chunk', { reqId, chunk }),
+        isAborted
+      );
+    }
     // Cache reuse is only knowable from real traffic — fold it into the model
     // registry so Settings can report what the provider actually cached.
     if (result?.tokensCached != null) {
-      recordCacheObservation(provider.id, req?.model || '', result.tokensCached);
+      recordCacheObservation(usedProviderId, usedModel, result.tokensCached);
     }
-    return { ok: true, data: result };
+    return { ok: true, data: combo ? { ...result, usedProviderId, usedModel } : result };
   } catch (err: any) {
     if (err?.name === 'AbortedError' || /aborted/i.test(String(err?.message))) {
       return { ok: true, data: { text: '', thinking: '', toolsUsed: [], aborted: true } };

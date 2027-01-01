@@ -96,6 +96,41 @@ function publicProviderRow(row: any): any {
   return { ...row, api_key: '', has_key: String(row.api_key || '') ? 1 : 0 };
 }
 
+/** Combo entries are bounded, trimmed and deduplicated before they reach SQLite. */
+function comboModelsJson(raw: unknown): string {
+  let list: unknown[] = [];
+  if (typeof raw === 'string') {
+    try { const parsed = JSON.parse(raw); list = Array.isArray(parsed) ? parsed : []; } catch { list = []; }
+  } else if (Array.isArray(raw)) {
+    list = raw;
+  }
+  const out: Array<{ providerId: string; model: string }> = [];
+  const seen = new Set<string>();
+  for (const item of list.slice(0, 200)) {
+    if (!item || typeof item !== 'object') continue;
+    const providerId = cleanText((item as any).providerId).trim().slice(0, 80);
+    const model = cleanText((item as any).model).trim().slice(0, 200);
+    if (!providerId || !model) continue;
+    const key = `${providerId}::${model}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ providerId, model });
+    if (out.length >= 24) break;
+  }
+  return JSON.stringify(out);
+}
+
+function publicComboRow(row: any): any {
+  if (!row) return row;
+  let models: unknown[] = [];
+  try { const parsed = JSON.parse(String(row.models || '[]')); models = Array.isArray(parsed) ? parsed : []; } catch { models = []; }
+  return {
+    ...row,
+    strategy: row.strategy === 'roundrobin' ? 'roundrobin' : 'fallback',
+    models
+  };
+}
+
 /** Every story row leaving the DB has array-shaped tags/links and text fields. */
 function normalizeStoryRow(row: any): any {
   if (!row) return row;
@@ -219,6 +254,10 @@ CREATE TABLE IF NOT EXISTS flow_beats (
   title TEXT NOT NULL, summary TEXT DEFAULT '', status TEXT DEFAULT 'planned',
   chapter_id TEXT, position INTEGER DEFAULT 0, created_at INTEGER, updated_at INTEGER
 );
+CREATE TABLE IF NOT EXISTS model_combos (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, strategy TEXT DEFAULT 'fallback',
+  models TEXT DEFAULT '[]', created_at INTEGER, updated_at INTEGER
+);
 CREATE TABLE IF NOT EXISTS prompts (
   id TEXT PRIMARY KEY, category TEXT DEFAULT 'chat', title TEXT NOT NULL,
   template TEXT NOT NULL, created_at INTEGER, updated_at INTEGER
@@ -280,6 +319,7 @@ CREATE INDEX IF NOT EXISTS idx_chats_folder ON chats(folder_id);
 CREATE INDEX IF NOT EXISTS idx_text_dump_chapter ON text_dump(chapter_id);
 CREATE INDEX IF NOT EXISTS idx_versions_chapter_created ON chapter_versions(chapter_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_projects_updated ON projects(updated_at);
+CREATE INDEX IF NOT EXISTS idx_model_combos_created ON model_combos(created_at);
 `;
 
 /**
@@ -298,7 +338,7 @@ CREATE INDEX IF NOT EXISTS idx_projects_updated ON projects(updated_at);
  * A column/table that already exists is skipped, so partially-migrated and
  * pre-1.2 databases (user_version = 0 with a modern shape) both upgrade safely.
  */
-export const SCHEMA_VERSION = 20;
+export const SCHEMA_VERSION = 21;
 
 function readUserVersion(): number {
   try {
@@ -668,6 +708,17 @@ const MIGRATIONS: { version: number; run: () => void }[] = [
       execRaw('CREATE INDEX IF NOT EXISTS idx_text_dump_chapter ON text_dump(chapter_id)');
       execRaw('CREATE INDEX IF NOT EXISTS idx_versions_chapter_created ON chapter_versions(chapter_id, created_at)');
       execRaw('CREATE INDEX IF NOT EXISTS idx_projects_updated ON projects(updated_at)');
+    }
+  },
+  {
+    version: 21,
+    run() {
+      // Model combos (v1.3.8): named model groups with a routing strategy.
+      // Additive only; existing providers, keys and chats are untouched.
+      if (!hasTable('model_combos')) {
+        execRaw("CREATE TABLE model_combos (id TEXT PRIMARY KEY, name TEXT NOT NULL, strategy TEXT DEFAULT 'fallback', models TEXT DEFAULT '[]', created_at INTEGER, updated_at INTEGER)");
+      }
+      execRaw('CREATE INDEX IF NOT EXISTS idx_model_combos_created ON model_combos(created_at)');
     }
   }
 ];
@@ -2384,6 +2435,25 @@ export function handleDb(op: string, payload: any): any {
     }
     case 'deleteProvider':
       run('DELETE FROM providers WHERE id=?', [payload.id]);
+      return true;
+    // model combos
+    case 'listCombos':
+      return all('SELECT * FROM model_combos ORDER BY created_at, rowid').map(publicComboRow);
+    case 'saveCombo': {
+      const id = typeof payload.id === 'string' && payload.id ? payload.id : uid();
+      const name = cleanText(payload.name).trim().slice(0, 120) || 'Combo';
+      const strategy = payload.strategy === 'roundrobin' ? 'roundrobin' : 'fallback';
+      const models = comboModelsJson(payload.models);
+      const existing = get('SELECT id FROM model_combos WHERE id=?', [id]);
+      if (existing) {
+        run('UPDATE model_combos SET name=?, strategy=?, models=?, updated_at=? WHERE id=?', [name, strategy, models, now, id]);
+      } else {
+        run('INSERT INTO model_combos (id, name, strategy, models, created_at, updated_at) VALUES (?,?,?,?,?,?)', [id, name, strategy, models, now, now]);
+      }
+      return publicComboRow(get('SELECT * FROM model_combos WHERE id=?', [id]));
+    }
+    case 'deleteCombo':
+      run('DELETE FROM model_combos WHERE id=?', [payload.id]);
       return true;
     // plugins / skills / automations / mcp
     case 'listPlugins':

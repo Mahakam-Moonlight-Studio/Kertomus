@@ -14,6 +14,9 @@ Setiap baris model menunjukkan kemampuannya dari tiga sumber:
 
 Chip hanya petunjuk. Model yang mengaku tanpa reasoning tetap jalan; kontrol thinking menyembunyikan diri di mode `auto`.
 
+## Combo model
+[[settings:combos]] mengelompokkan beberapa model di bawah satu nama, di mana pun model bisa dipilih. Ada dua strategi: **Fallback** mencoba model berurutan dan pindah ke model berikutnya hanya bila percobaan gagal sebelum ada teks yang terkirim; **Round Robin** memutar model awal antar-permintaan untuk menyebar beban. Combo diatur di Pengaturan → AI → Combo, dan model yang dipilih disimpan sebagai `combo:<id>`.
+
 ## Penyetelan per model
 [[settings:models]] → *Edit* membuka kartu model: context window, batas output, override temperature, dukungan reasoning, mode cache. Override disimpan per pasangan `provider::model`.
 

@@ -13,7 +13,7 @@ export type IconName =
   | 'plug' | 'bolt' | 'heart' | 'donate' | 'clock' | 'search' | 'cpu' | 'server'
   | 'tag' | 'logo' | 'target' | 'flame' | 'paperclip' | 'folderOpen' | 'sparkle'
   | 'discord' | 'github' | 'youtube' | 'linkedin' | 'twitter'
-  | 'expand' | 'panelLeft';
+  | 'expand' | 'panelLeft' | 'minus' | 'list' | 'graph' | 'link';
 
 const P = (d: string, key?: number) => <path key={key} d={d} />;
 
@@ -212,6 +212,30 @@ const ICONS: Record<IconName, JSX.Element> = {
     <>
       <rect key={0} x="2" y="2.5" width="12" height="11" rx="1.5" />
       {P('M6.5 2.5v11', 1)}
+    </>
+  ),
+  minus: P('M3 8h10'),
+  list: (
+    <>
+      <circle key={0} cx="2.8" cy="4" r="0.9" />
+      <circle key={1} cx="2.8" cy="8" r="0.9" />
+      <circle key={2} cx="2.8" cy="12" r="0.9" />
+      {P('M5.8 4h7.7M5.8 8h7.7M5.8 12h7.7', 3)}
+    </>
+  ),
+  graph: (
+    <>
+      {P('M4.6 9.5l2.4-4.7M9.4 4.5l2.5 3.9M4.9 10.9l6.2-.7', 0)}
+      <circle key={1} cx="3.2" cy="11" r="1.7" />
+      <circle key={2} cx="8" cy="3.2" r="1.7" />
+      <circle key={3} cx="12.8" cy="9.6" r="1.7" />
+    </>
+  ),
+  link: (
+    <>
+      {P('M6.8 9.2l2.4-2.4', 0)}
+      {P('M8.9 10.9l-1.2 1.2a2.6 2.6 0 01-3.7-3.7l1.2-1.2', 1)}
+      {P('M7.1 5.1l1.2-1.2a2.6 2.6 0 013.7 3.7L10.8 8.8', 2)}
     </>
   )
 };

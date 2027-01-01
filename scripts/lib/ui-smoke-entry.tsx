@@ -8,9 +8,13 @@ import { renderToString } from 'react-dom/server';
 import App from '../../src/App';
 import { StoryAgentView } from '../../src/components/StoryAgentView';
 import { StoryBibleView } from '../../src/components/StoryBibleView';
+import { StoryBibleMap } from '../../src/components/StoryBibleMap';
 import { SettingsView } from '../../src/components/SettingsView';
 import { ChatView } from '../../src/components/ChatView';
 import { WritingView } from '../../src/components/WritingView';
+import { WritingAiChat } from '../../src/components/WritingAiChat';
+import { WritingPreview } from '../../src/components/WritingPreview';
+import { scoreAiSlop } from '../../src/lib/aiSlop';
 import { ChaptersView } from '../../src/components/ChaptersView';
 import { FlowView } from '../../src/components/FlowView';
 import { AgentHome } from '../../src/components/AgentHome';
@@ -42,12 +46,26 @@ export function smoke(): Record<string, string> {
   render('app', <App />);
   render('story-agent', <StoryAgentView />);
   render('story', <StoryBibleView />);
+  render('storyMap', (
+    <StoryBibleMap
+      entries={[
+        { id: 'e1', project_id: 'p1', kind: 'world', title: 'Harbour Lights', content: 'A port town.', tags: '["coastal"]', links: '["e2"]', created_at: 0, updated_at: 0 },
+        { id: 'e2', project_id: 'p1', kind: 'character', title: 'Mara', content: 'A lighthouse keeper.', tags: '[]', links: '[]', created_at: 0, updated_at: 0 }
+      ]}
+      projectId="p1"
+      projectName="Harbour Lights"
+      selectedId={null}
+      query=""
+      onSelect={() => {}}
+      onLink={async () => {}}
+    />
+  ));
   render('settings', <SettingsView initialSection="data" />);
   // Every Settings section renders on its own: the shell (nav, search, reset)
   // plus one section component. This is what keeps a moved control from
   // silently disappearing behind a nav entry.
   const settingsSections = [
-    'general', 'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd',
+    'general', 'providers', 'combos', 'models', 'behavior', 'styles', 'skills', 'agentmd',
     'appearance', 'memory', 'usage', 'data', 'plugins', 'automations', 'mcp', 'support', 'about'
   ];
   for (const s of settingsSections) {
@@ -60,6 +78,34 @@ export function smoke(): Record<string, string> {
   // The two desks have their own empty states; render them without data so a
   // broken shelf/bench import is caught here rather than on first launch.
   render('writeHome', <WritingView />);
+  render('writingAiChat', (
+    <WritingAiChat
+      chapterKey="c1"
+      chapterTitle="Low Tide"
+      target={{ id: 'p1', index: 0, text: 'Mira counted the lanterns twice.' }}
+      provider={null}
+      model={null}
+      projectId="p1"
+      skills={[]}
+      bibleBlock=""
+      notesBlock=""
+      markdownCanvas={false}
+      onApply={async () => true}
+      onPreview={() => {}}
+    />
+  ));
+  const previewSlopText = 'Let\'s delve into the landscape. It is a testament to a seamless game changer. Would you like me to shorten it?';
+  render('writingPreview', (
+    <WritingPreview
+      title="Low Tide"
+      wordCount={16}
+      paraCount={1}
+      content={'## Low Tide\n\n**Mira** counted the lanterns.\n\n- First\n- Second\n\n' + previewSlopText}
+      slop={scoreAiSlop(previewSlopText)}
+      pending={false}
+      onOpenChapter={() => {}}
+    />
+  ));
   render('agentHome', <AgentHome />);
   render('notes', <NotesView />);
   render('chapters', <ChaptersView />);
@@ -118,7 +164,7 @@ export function smoke(): Record<string, string> {
       onRemoveAttachment={() => {}} onAttachClick={() => {}}
     />
   ));
-  const compose = (support: 'yes' | 'no' | 'unknown', ui: 'auto' | 'always', input = '') => (
+  const compose = (support: 'yes' | 'no' | 'unknown', ui: 'auto' | 'always', input = '', simple = false) => (
     <Composer
       input={input} setInput={() => {}} onSend={() => {}} streaming={false} onAbort={() => {}}
       effModel="mock-model" effProvider={null} allModels={['mock-model']} onPickModel={() => {}}
@@ -132,8 +178,27 @@ export function smoke(): Record<string, string> {
       goal={null} setGoal={() => {}} wordCount={(input.trim().match(/\S+/g) || []).length}
       styles={[]} activeStyleId={null} onPickStyle={() => {}}
       attachments={[]} onRemoveAttachment={() => {}} onAttachClick={() => {}}
+      simple={simple}
     />
   );
+  render('composerAgentDeslop', (
+    <Composer
+      input="" setInput={() => {}} onSend={() => {}} streaming={false} onAbort={() => {}}
+      effModel="mock-model" effProvider={null} allModels={['mock-model']} onPickModel={() => {}}
+      thinkOn={false} setThinkOn={() => {}} thinkSupport="yes" thinkingUi="auto"
+      thinkBudget={4096} setThinkBudget={() => {}} maxThinkBudget={50000}
+      webSearchOn={false} onToggleWebSearch={() => {}} deslopOn onToggleDeslop={() => {}}
+      toolsOn={false} onToggleTools={() => {}}
+      toolCategories={[]} onToggleToolCategory={() => {}} workspace="agent"
+      agentMode onToggleAgent={() => {}} mode={null} onPickMode={() => {}}
+      skillsOn={[]} onRunSkillCommand={() => {}}
+      chatProjectId={null} onPickProject={() => {}} onDetachProject={() => {}}
+      goal={null} setGoal={() => {}} wordCount={0}
+      styles={[]} activeStyleId={null} onPickStyle={() => {}}
+      attachments={[]} onRemoveAttachment={() => {}} onAttachClick={() => {}}
+    />
+  ));
+  render('composerSimple', compose('yes', 'auto', '', true));
   render('composerNoThink', compose('no', 'auto'));
   render('composerUnknownThink', compose('unknown', 'auto'));
   render('composerAlwaysThink', compose('no', 'always'));

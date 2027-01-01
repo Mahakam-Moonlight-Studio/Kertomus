@@ -17,6 +17,7 @@ import { DEFAULT_AGENT_TOOL_CATEGORIES, DEFAULT_CHAT_TOOL_CATEGORIES } from './t
 export type SettingsSection =
   | 'general'
   | 'providers'
+  | 'combos'
   | 'models'
   | 'behavior'
   | 'styles'
@@ -45,7 +46,7 @@ export interface SettingsGroup {
 
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   'general',
-  'providers', 'models', 'behavior',
+  'providers', 'combos', 'models', 'behavior',
   'styles', 'skills', 'agentmd',
   'appearance',
   'memory', 'usage', 'data',
@@ -55,7 +56,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
 
 export const SETTINGS_GROUPS: SettingsGroup[] = [
   { id: 'general', labelKey: 'settings.group.general', sections: ['general'] },
-  { id: 'ai', labelKey: 'settings.group.ai', sections: ['providers', 'models'] },
+  { id: 'ai', labelKey: 'settings.group.ai', sections: ['providers', 'combos', 'models'] },
   { id: 'chat', labelKey: 'settings.group.chat', sections: ['behavior', 'styles', 'skills', 'agentmd'] },
   { id: 'appearance', labelKey: 'settings.group.appearance', sections: ['appearance'] },
   { id: 'data', labelKey: 'settings.group.data', sections: ['memory', 'usage', 'data'] },
@@ -77,12 +78,14 @@ export interface SettingsEntry {
 export const SETTINGS_INDEX: SettingsEntry[] = [
   // ---- General ----
   { id: 'set-language', section: 'general', labelKey: 'appearance.language', keywords: ['language', 'locale', 'english', 'spanish', 'hindi', 'indonesian', 'bahasa', 'espanol', 'हिन्दी'] },
+  { id: 'set-advance-mode', section: 'general', labelKey: 'general.advanceMode', keywords: ['advance mode', 'advance', 'advanced', 'simple', 'simple mode', 'mode lanjutan', 'sederhana', 'mode simpel'] },
   { id: 'set-ui-layout', section: 'general', labelKey: 'appearance.uiLayout', keywords: ['scale', 'zoom', 'density', 'radius', 'layout', 'skala', 'kepadatan'] },
   // ---- AI ----
   { id: 'set-smart-setup', section: 'providers', labelKey: 'smart.title', keywords: ['setup', 'wizard', 'preset', 'api key', 'connect', 'provider', 'hubungkan', 'kunci'] },
   { id: 'set-provider-preset', section: 'providers', labelKey: 'providers.presets', keywords: ['preset', 'openai', 'anthropic', 'deepseek', 'gemini', 'local', 'ollama', 'provider'] },
   { id: 'set-provider-add', section: 'providers', labelKey: 'providers.add', keywords: ['add provider', 'new provider', 'tambah provider', 'endpoint', 'local host', 'remote ollama', 'tunnel', 'server lokal', 'hemat token'] },
   { id: 'set-provider-verify-all', section: 'providers', labelKey: 'providers.verifyAll', keywords: ['verify', 'test', 'health', 'probe', 'uji', 'cek'] },
+  { id: 'set-combos-list', section: 'combos', labelKey: 'settings.combos', keywords: ['combo', 'combos', 'fallback', 'round robin', 'model group', 'grup model', 'cadangan', 'rotasi'] },
   { id: 'set-default-model', section: 'models', labelKey: 'models.default', keywords: ['default model', 'model default', 'auto', 'choose model', 'pilih model'] },
   { id: 'set-smart-defaults', section: 'models', labelKey: 'models.smartDefaults', keywords: ['smart', 'auto tune', 'pintar', 'otomatis'] },
   { id: 'set-model-table', section: 'models', labelKey: 'models.table', keywords: ['context', 'max output', 'reasoning', 'cache', 'capability', 'token', 'konteks', 'penalaran'] },
@@ -143,7 +146,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
  */
 export const SECTION_DEFAULTS: Partial<Record<SettingsSection, Record<string, unknown>>> = {
   general: {
-    lang: 'en', uiScale: 1, uiDensity: 'comfortable', uiRadius: 10
+    lang: 'en', uiScale: 1, uiDensity: 'comfortable', uiRadius: 10, settingsMode: 'simple'
   },
   appearance: {
     theme: 'system', accent: '#7c5cff', chatFontSize: 14,

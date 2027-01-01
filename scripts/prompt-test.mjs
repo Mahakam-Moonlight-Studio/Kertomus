@@ -90,6 +90,14 @@ check('agent: no web tools are advertised when tools are off',
 check('agent workspace: no tool protocol is injected when tools are off',
   !/Tools are available here/.test(buildSystemPrompt({ workspace: 'agent', toolsEnabled: false })));
 
+// ------------------------------------------------------ anti-slop guard ---
+check('deslop: off by default adds no anti-slop block',
+  !/# Anti-slop guard/.test(buildSystemPrompt({ workspace: 'agent', agentMode: true })));
+const deslopPrompt = buildSystemPrompt({ workspace: 'agent', agentMode: true, deslop: true });
+check('deslop: Agent guard adds the official anti-slop rules',
+  /# Anti-slop guard/.test(deslopPrompt) && /not X but Y/i.test(deslopPrompt)
+  && /tidak dapat dipungkiri/i.test(deslopPrompt) && /never invent specifics/i.test(deslopPrompt));
+
 // ------------------------------------------------ planning notes (v1.3.5) ---
 const planNote = { kind: 'plan', title: 'Harbor Lights', content: 'Reveal the ledger in chapter three.' };
 const notesPrompt = buildSystemPrompt({ notes: [planNote], agentMode: true, workspace: 'agent' });

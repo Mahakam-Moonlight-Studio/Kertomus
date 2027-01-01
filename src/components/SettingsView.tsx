@@ -8,6 +8,7 @@ import { SETTINGS_GROUPS, SETTINGS_INDEX, SECTION_DEFAULTS, SettingsSection, sea
 const SECTION_INDEX_BY_ID = new Map(SETTINGS_INDEX.map((e) => [e.id, e]));
 import { GeneralSection } from './settings/GeneralSection';
 import { ProvidersSection } from './settings/ProvidersSection';
+import { CombosSection } from './settings/CombosSection';
 import { ModelsSection } from './settings/ModelsSection';
 import { BehaviorSection } from './settings/BehaviorSection';
 import { StylesSection } from './settings/StylesSection';
@@ -28,6 +29,7 @@ import type { AppInfo } from '../types';
 const SECTION_ICONS: Record<SettingsSection, Parameters<typeof Icon>[0]['name']> = {
   general: 'settings',
   providers: 'plug',
+  combos: 'project',
   models: 'cpu',
   behavior: 'brain',
   styles: 'quill',
@@ -47,6 +49,7 @@ const SECTION_ICONS: Record<SettingsSection, Parameters<typeof Icon>[0]['name']>
 const SECTION_GUIDE: Record<string, string> = {
   general: 'getting-started',
   providers: 'getting-started',
+  combos: 'models-and-cache',
   models: 'models-and-cache',
   behavior: 'thinking',
   styles: 'chat',
@@ -170,6 +173,7 @@ export function SettingsView({ initialSection, initialMode }: { initialSection?:
   switch (section) {
     case 'general': body = <GeneralSection />; break;
     case 'providers': body = <ProvidersSection />; break;
+    case 'combos': body = <CombosSection />; break;
     case 'models': body = <ModelsSection />; break;
     case 'behavior': body = <BehaviorSection mode={mode} />; break;
     case 'styles': body = <StylesSection />; break;

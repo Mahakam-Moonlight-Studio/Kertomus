@@ -6,7 +6,8 @@ import { Switch } from '../Ui';
 import { ModelSettingsModal } from '../ModelSettingsModal';
 import { ModelPicker } from '../ModelPicker';
 import { modelTier, resolveModelProfile, smartDefaults } from '../../lib/modelCaps';
-import type { Provider } from '../../types';
+import { COMBO_PROVIDER_ID, comboModelId, enabledCombos } from '../../lib/combos';
+import type { ComboRow, Provider } from '../../types';
 
 const keyOf = (providerId: string, model: string) => `${providerId}::${model}`;
 
@@ -30,6 +31,7 @@ export function ModelsSection() {
   const ui = useUi();
   const settings = useSettings();
   const providers = useData((s) => s.providers);
+  const combos = useData((s) => s.combos);
   const [editing, setEditing] = useState<{ provider: Provider; model: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -56,6 +58,14 @@ export function ModelsSection() {
     s.set('defaultModel', model);
     applySmart(providerId, model);
     ui.toast(t('models.defaultSet').replace('{model}', model), 'ok');
+  }
+
+  function setDefaultCombo(combo: ComboRow) {
+    const s = useSettings.getState();
+    const model = comboModelId(combo.id);
+    s.set('defaultModelRef', { providerId: COMBO_PROVIDER_ID, model });
+    s.set('defaultModel', model);
+    ui.toast(t('models.defaultSet').replace('{model}', combo.name), 'ok');
   }
 
   async function verify(provider: Provider, model: string) {
@@ -106,6 +116,8 @@ export function ModelsSection() {
           <div className="desk-panel-body">
             <ModelPicker
               providers={providers}
+              combos={enabledCombos(combos, providers)}
+              onPickCombo={setDefaultCombo}
               value={currentRef?.model || null}
               placeholder={t('models.auto')}
               active={(provider, model) => selected === keyOf(provider.id, model)}

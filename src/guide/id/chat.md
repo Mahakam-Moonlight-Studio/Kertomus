@@ -6,6 +6,9 @@ order: 2
 
 # Dasar chat
 
+## Sederhana secara bawaan
+Chat mulai dalam mode sederhana: header menyimpan judul, model, dan menu chat, dan composer menyimpan kotak pesan, lampiran proyek, pemilih model, dan tombol kirim. Aktifkan **Mode lanjutan** di [[settings:general]] untuk menampilkan tools, riset web, mode kerja, thinking, skill, pemilih gaya balasan, serta kontrol header dan panel tambah lainnya.
+
 ## Mengirim
 - `Enter` mengirim; `Shift+Enter` baris baru.
 - Composer tumbuh sampai sekitar delapan baris, lalu menggulir.

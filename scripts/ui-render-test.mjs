@@ -134,7 +134,7 @@ try {
 const { smoke } = require(outfile);
 const views = smoke();
 
-for (const name of ['app', 'story-agent', 'story', 'settings', 'chat', 'writeHome', 'agentHome', 'notes', 'chapters', 'flow', 'revision']) {
+for (const name of ['app', 'story-agent', 'story', 'settings', 'chat', 'writeHome', 'writingAiChat', 'writingPreview', 'agentHome', 'notes', 'chapters', 'flow', 'revision']) {
   const err = views[name + 'Error'];
   check(`renders ${name} without crashing`, !err, err ? err.split('\n').slice(0, 2).join(' | ') : '');
 }
@@ -142,13 +142,21 @@ check('app shell renders the sidebar + welcome', /nav-tree/.test(views.app || ''
 check('story agent renders Plot Smith + all four steps', /Plot Smith/.test(views['story-agent'] || '') && /Brief/.test(views['story-agent'] || '') && /Outline/.test(views['story-agent'] || ''));
 check('story agent renders the option chips (genres + tones)', /Fantasy/.test(views['story-agent'] || '') && /Hopeful/.test(views['story-agent'] || ''));
 check('story bible renders import + attachment affordances', /Import/.test(views.story || '') && /Story Bible/.test(views.story || ''));
+check('story bible offers List and Map views',
+  /bible-view-switch/.test(views.story || '') && /List/.test(views.story || '') && /Map/.test(views.story || '') && /bible-empty-grid/.test(views.story || ''));
+check('story bible map renders root, hubs, nodes and links',
+  /bible-graph/.test(views.storyMap || '') && /bible-root-node/.test(views.storyMap || '')
+  && /bible-hub/.test(views.storyMap || '') && /bible-node/.test(views.storyMap || '')
+  && /be-link/.test(views.storyMap || '') && /bible-legend-chip/.test(views.storyMap || ''));
+check('sidebar shows the themed new folder action and search field',
+  /new-folder-btn/.test(views.app || '') && /sidebar-search-ic/.test(views.app || '') && /palette-key/.test(views.app || ''));
 check('settings data view renders the storage card', /Local database/.test(views.settings || '') || /database/i.test(views.settings || ''));
 check('data section offers a portable export and states what stays behind',
   /set-library-export/.test(views['settings-data'] || '')
   && /Export portable copy/.test(views['settings-data'] || '')
   && /stay on this device/.test(views['settings-data'] || ''));
 const SETTINGS_SECTIONS = [
-  'general', 'providers', 'models', 'behavior', 'styles', 'skills', 'agentmd',
+  'general', 'providers', 'combos', 'models', 'behavior', 'styles', 'skills', 'agentmd',
   'appearance', 'memory', 'usage', 'data', 'plugins', 'automations', 'mcp', 'support', 'about'
 ];
 check('every settings section renders without crashing',
@@ -170,6 +178,35 @@ check('writing without a novel opens the shelf, not an empty board',
   /write-home/.test(views.writeHome || '')
   && /Pick up a book/.test(views.writeHome || '')
   && /New novel/.test(views.writeHome || ''));
+check('writing AI editor renders the paragraph chat, target and actions',
+  /write-chat/.test(views.writingAiChat || '')
+  && /write-ai-actions/.test(views.writingAiChat || '')
+  && /wa-input/.test(views.writingAiChat || '')
+  && /Paragraph 1/.test(views.writingAiChat || '')
+  && /Critique/.test(views.writingAiChat || '') && /Humanize/.test(views.writingAiChat || '')
+  && /De-slop/.test(views.writingAiChat || '')
+  && /Rephrase/.test(views.writingAiChat || '') && /Continue/.test(views.writingAiChat || ''));
+check('writing AI editor offers Simple and Advance chat depth',
+  /wa-density/.test(views.writingAiChat || '')
+  && /Simple/.test(views.writingAiChat || '') && /Advance/.test(views.writingAiChat || ''));
+check('writing AI editor offers a Thinking toggle',
+  /data-writing-think/.test(views.writingAiChat || '') && /Thinking/.test(views.writingAiChat || ''));
+check('writing preview renders markdown, AI Slop score and the reference link',
+  !views.writingPreviewError
+  && /write-preview-md/.test(views.writingPreview || '')
+  && /<strong>Mira<\/strong>/.test(views.writingPreview || '')
+  && /wp-slop-score/.test(views.writingPreview || '')
+  && /FeedHive\/ai-slop-detector/.test(views.writingPreview || ''));
+check('writing preview shows the 60/25/15 score breakdown and de-slop reference',
+  /wp-slop-breakdown/.test(views.writingPreview || '')
+  && (views.writingPreview || '').includes('data-slop-dim="words"')
+  && (views.writingPreview || '').includes('data-slop-dim="contrast"')
+  && (views.writingPreview || '').includes('data-slop-dim="trigrams"')
+  && /blader\/humanizer/.test(views.writingPreview || ''));
+check('agent composer renders the De-slop toggle',
+  /data-agent-deslop/.test(views.composerAgentDeslop || '')
+  && /aria-pressed="true"/.test(views.composerAgentDeslop || '')
+  && /De-slop/.test(views.composerAgentDeslop || '') && !views.composerAgentDeslopError);
 check('agent without a session opens its own bench',
   /agent-home/.test(views.agentHome || '')
   && /The workbench/.test(views.agentHome || '') && /Recent sessions/.test(views.agentHome || ''));
@@ -212,13 +249,28 @@ check('models section renders the capability table card',
 check('providers section renders the smart setup card',
   /set-smart-setup/.test(views['settings-providers'] || '')
   && /Smart setup/.test(views['settings-providers'] || ''));
+check('providers section renders the 9router-style gallery and custom add actions',
+  /provider-gallery/.test(views['settings-providers'] || '')
+  && /set-provider-preset/.test(views['settings-providers'] || '')
+  && /Add OpenAI-compatible/.test(views['settings-providers'] || '')
+  && /Add Anthropic-compatible/.test(views['settings-providers'] || '')
+  && /providers-search/.test(views['settings-providers'] || '')
+  && /provider-connected-panel/.test(views['settings-providers'] || ''));
+check('combos section renders the guide, create action and list panel',
+  /combos-page/.test(views['settings-combos'] || '')
+  && /set-combo-create/.test(views['settings-combos'] || '')
+  && /set-combos-list/.test(views['settings-combos'] || '')
+  && /Fallback/.test(views['settings-combos'] || '')
+  && /Round Robin/.test(views['settings-combos'] || ''));
 check('support section publishes the feedback address and guide shortcuts',
   /set-feedback-email/.test(views['settings-support'] || '')
   && /mahakammoonlightstudio@gmail\.com/.test(views['settings-support'] || '')
   && /set-support-guide/.test(views['settings-support'] || '')
   && /Troubleshooting/.test(views['settings-support'] || ''));
-check('general section owns language, layout and the studio snapshot',
+check('general section owns language, layout, advance mode and the studio snapshot',
   /set-language/.test(views['settings-general'] || '')
+  && /set-advance-mode/.test(views['settings-general'] || '')
+  && /Advance mode/.test(views['settings-general'] || '')
   && /set-ui-layout/.test(views['settings-general'] || '')
   && /Studio at a glance/.test(views['settings-general'] || '')
   && !/set-language/.test(views['settings-appearance'] || ''));
@@ -262,6 +314,18 @@ check('composer tool calling is a menu and starts off',
   /tool-toggle/.test(views.composerFiles || '')
   && /Tools/.test(views.composerFiles || '')
   && !/tool-toggle on/.test(views.composerFiles || ''));
+check('simple Chat composer hides the advanced rows and keeps the essentials',
+  /composer2 is-simple/.test(views.composerSimple || '')
+  && /class="comp-box"/.test(views.composerSimple || '')
+  && /<textarea/.test(views.composerSimple || '')
+  && /placeholder="Ask anything about your story…"/.test(views.composerSimple || '')
+  && /model-btn/.test(views.composerSimple || '')
+  && /send-btn/.test(views.composerSimple || '')
+  && !/comp-modes/.test(views.composerSimple || '')
+  && !/mode-trigger/.test(views.composerSimple || '')
+  && !/tool-toggle/.test(views.composerSimple || '')
+  && !/style-btn/.test(views.composerSimple || '')
+  && !/composer-words/.test(views.composerSimple || ''));
 check('composer shows the AI-fallibility disclaimer',
   /composer-disclaimer/.test(views.composerFiles || '')
   && /AI can be wrong/.test(views.composerFiles || ''));

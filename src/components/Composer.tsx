@@ -5,6 +5,7 @@ import { Icon } from './Icons';
 import { Popover, MenuItem, Switch } from './Ui';
 import { ModelPicker } from './ModelPicker';
 import { Provider, SkillCategory, SkillRow, StyleRow, ThinkingSupport } from '../types';
+import { comboModelId, enabledCombos } from '../lib/combos';
 import {
   PROMPT_LIBRARY, PROMPT_CATEGORIES, applyPromptTemplate, mergePrompts,
   buildPromptBundle, parsePromptImport, notePromptUse, promptUsage,
@@ -32,7 +33,7 @@ export function Composer({
   input, setInput, onSend, streaming, onAbort,
   effModel, effProvider, allModels, onPickModel,
   thinkOn, setThinkOn,  thinkSupport, thinkingUi, thinkBudget, setThinkBudget, maxThinkBudget, onPickThinkLevel, thinkLevelMode,
-  webSearchOn, onToggleWebSearch, toolsOn, onToggleTools, toolCategories, onToggleToolCategory,
+  webSearchOn, onToggleWebSearch, deslopOn, onToggleDeslop, toolsOn, onToggleTools, toolCategories, onToggleToolCategory,
   categoriesOverridden, onResetToolCategories,
   mode, onPickMode, modes, agentWorkspace, workspace, skillsOn, onRunSkillCommand,
   chatProjectId, onPickProject, onDetachProject,
@@ -40,7 +41,7 @@ export function Composer({
   wordCount,
   styles, activeStyleId, onPickStyle,
   attachments, onRemoveAttachment, onAttachClick,
-  chatSkillsOff, onToggleSkill, chatId,
+  chatSkillsOff, onToggleSkill, chatId, simple = false,
 }: {
   input: string;
   setInput: (v: string) => void;
@@ -68,6 +69,9 @@ export function Composer({
   /** Web research for this chat: search + fetch without the agent loop. */
   webSearchOn: boolean;
   onToggleWebSearch: (v: boolean) => void;
+  /** Agent workspace: inject the official anti-slop guard into the prompt. */
+  deslopOn?: boolean;
+  onToggleDeslop?: (v: boolean) => void;
   /** Opt-in tool loop for this desk; Chat and Agent start with it off. */
   toolsOn: boolean;
   onToggleTools: (v: boolean) => void;
@@ -109,6 +113,8 @@ export function Composer({
   onToggleSkill?: (id: string) => void;
   /** Active chat, used only to count prompt-library insertions per chat. */
   chatId?: string | null;
+  /** Chat home simple mode: keep the text box, project, model and send action only. */
+  simple?: boolean;
 }) {
   const t = useT();
   const ui = useUi();
@@ -119,6 +125,11 @@ export function Composer({
   // subscribed to the whole store.
   const projects = useData((s) => s.projects);
   const providers = useData((s) => s.providers);
+  const combos = useData((s) => s.combos);
+  const activeCombo = useMemo(
+    () => (effModel ? combos.find((c) => comboModelId(c.id) === effModel) : undefined),
+    [combos, effModel]
+  );
   const userPrompts = useData((s) => s.userPrompts);
   const skills = useData((s) => s.skills);
   const mcpOn = useData((s) => s.mcpServers.filter((m) => Number(m.enabled) === 1).length);
@@ -479,7 +490,7 @@ export function Composer({
   ) : null;
 
   return (
-    <div className="composer2">
+    <div className={`composer2 ${simple ? 'is-simple' : ''}`}>
       {attachments.length > 0 && (
         <div className="attach-cards" aria-label={t('composer.attachments')}>
           {attachments.map((a) => {
@@ -731,7 +742,7 @@ export function Composer({
         <textarea
           ref={taRef}
           value={input}
-          placeholder={t('composer.placeholder')}
+          placeholder={simple ? t('composer.placeholderSimple') : t('composer.placeholder')}
           rows={1}
           onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={(e) => {
@@ -773,6 +784,8 @@ export function Composer({
                 <Icon name="scroll" size={15} /> <span className="lbl">{t('prompt.title')}</span>
                 <span className="desc">{t('prompt.addDesc')}</span>
               </button>
+              {!simple && (
+                <>
               <button className="add-row" onClick={saveComposerAsPrompt} disabled={!input.trim()}>
                 <Icon name="plus" size={15} /> <span className="lbl">{t('prompt.saveComposerText')}</span>
                 <span className="desc">{t('prompt.addDesc')}</span>
@@ -800,9 +813,11 @@ export function Composer({
                 <span><kbd>/</kbd> {t('prompt.menuTitle')}</span>
                 <span><kbd>@</kbd> {t('composer.hintContext')}</span>
               </div>
+                </>
+              )}
             </Popover>
 
-            {goal !== null && goal.trim() && (
+            {!simple && goal !== null && goal.trim() && (
               <span className="mini-chip" title={goal}>
                 <Icon name="target" size={12} /> {t('composer.goalChip')}
               </span>
@@ -812,6 +827,8 @@ export function Composer({
           <div className="comp-right">
             <ModelPicker
               providers={providers}
+              combos={enabledCombos(combos, providers)}
+              onPickCombo={(c) => onPickModel(comboModelId(c.id))}
               value={effModel}
               onPick={(m) => onPickModel(m)}
               placeholder={t('chat.noModel')}
@@ -819,11 +836,12 @@ export function Composer({
               ariaLabel={t('chat.model')}
               triggerTitle={allModels.length === 0
                 ? t('composer.noModelsTitle')
-                : effProvider ? `${effProvider.name} · ${effModel}` : effModel || ''}
+                : activeCombo ? activeCombo.name : effProvider ? `${effProvider.name} · ${effModel}` : effModel || ''}
               width={390}
             />
 
             {/* Reply style picker (Claude-style) — edit builtins in Settings → Styles */}
+            {!simple && (
             <div className="comp-menu-wrap">
               <button className={`style-btn ${activeStyle ? 'on' : ''}`} onClick={() => setStyleOpen(!styleOpen)}
                 aria-expanded={styleOpen} title={t('style.pick')}>
@@ -838,6 +856,7 @@ export function Composer({
                 ))}
               </Popover>
             </div>
+            )}
 
             {streaming ? (
               <button className="send-btn stop" onClick={onAbort} aria-label={t('chat.stop')} title={t('chat.stop')}>
@@ -855,6 +874,7 @@ export function Composer({
           </div>
         </div>
 
+        {!simple && (
         <div className="comp-modes">
           <div className="comp-menu-wrap tool-menu-wrap">
             <button
@@ -926,6 +946,20 @@ export function Composer({
             <Icon name="search" size={13} /> {t('composer.web')}
             <span className="wb-state">{webSearchOn ? t('composer.on') : t('composer.off')}</span>
           </button>
+
+          {workspace === 'agent' && onToggleDeslop && (
+            <button
+              type="button"
+              className={`web-toggle deslop-toggle ${deslopOn ? 'on' : ''}`}
+              onClick={() => onToggleDeslop(!deslopOn)}
+              aria-pressed={!!deslopOn}
+              title={t('composer.deslopHint')}
+              data-agent-deslop
+            >
+              <Icon name="sparkle" size={13} /> {t('composer.deslop')}
+              <span className="wb-state">{deslopOn ? t('composer.on') : t('composer.off')}</span>
+            </button>
+          )}
 
           {/* Working modes: one menu, off by default, exactly like Tools. */}
           <div className="comp-menu-wrap mode-menu-wrap">
@@ -1030,16 +1064,19 @@ export function Composer({
             </Popover>
           </div>
         </div>
+        )}
       </div>
 
       <div className="comp-hints">
+        {!simple && (
         <span className="composer-mode-hint">
           {agentWorkspace
             ? (toolsOn ? t('mode.hintAgent') : t('mode.hintAgentNoTools'))
             : t('mode.hintChat')}
         </span>
+        )}
         <span className="spacer" />
-        {showTokenChips && draftTokens > 0 && (
+        {!simple && showTokenChips && draftTokens > 0 && (
           <span className="composer-words">
             {t('composer.tokens').replace('{n}', draftTokens.toLocaleString())}
             {wordCount > 0 ? ` · ${t('chat.words').replace('{n}', wordCount.toLocaleString())}` : ''}

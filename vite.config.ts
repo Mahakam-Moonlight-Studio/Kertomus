@@ -53,6 +53,11 @@ export default defineConfig({
         // it its own cacheable chunk instead of raising the guard.
         manualChunks(id) {
           if (id.includes('node_modules/highlight.js')) return 'vendor-highlight';
+          // React is stable vendor code too; keep its runtime out of the app
+          // chunk so new bilingual UI strings do not crowd the 900 KB guard.
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/') || id.includes('node_modules/scheduler/')) {
+            return 'vendor-react';
+          }
         }
       }
     }
