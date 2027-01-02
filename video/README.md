@@ -7,6 +7,9 @@ finished page.
 Every frame comes from the five recordings in this folder. No generated footage,
 no stock video, no voice-over.
 
+For the Kertomus 1.3.8 pack (four cuts with an original score, covers, the
+standalone MP3s and YouTube files), see [`1.3.8/README.md`](1.3.8/README.md).
+
 | | |
 | --- | --- |
 | Master | `kertomus-demo.mp4` — 1920×1080, 30 fps, 31.0 s, no audio |

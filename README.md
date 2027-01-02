@@ -37,14 +37,22 @@ same local studio, with a name that finally fits.
 
 ## Watch it work
 
-[![Kertomus Writing mode: the AI editor rephrased the chapter, now 268 words](docs/kertomus-demo-poster.jpg)](docs/kertomus-demo-720.mp4)
+[![Kertomus 1.3.8 — 30-second trailer: Write a novel with AI. Then take the slop out.](docs/kertomus-1.3.8-trailer-poster.jpg)](https://mahakam-moonlight-studio.github.io/Kertomus/kertomus-1.3.8-trailer-720.mp4)
 
-31 seconds, no voice-over, three modes in one window: **Chat** with any model,
-**Agent** reads your Story Bible with tools, and **Writing** lets the AI editor
-rephrase a paragraph — one click puts it in the chapter, now 268 words.
-Watch it on [YouTube](https://youtu.be/AeQfeNm-aYg), or use the 1080p file
-[`video/kertomus-demo.mp4`](video/kertomus-demo.mp4). The film runs at the top of
-the [website](https://mahakam-moonlight-studio.github.io/Kertomus/).
+30 seconds, original score, no voice-over: **Writing** with ten paragraph
+actions and a live word diff, the local **AI Slop score**, **Text Dump**, the
+**Story Bible Map**, **Agent** reading your book with tools, and your own model —
+hosted or local. The trailer runs at the top of the
+[website](https://mahakam-moonlight-studio.github.io/Kertomus/).
+
+| 90-second tour · 8 chapters | Trailer Bahasa Indonesia · 30 seconds |
+| --- | --- |
+| [![Kertomus 1.3.8 — 90-second demo with 8 chapters](docs/kertomus-1.3.8-demo-poster.jpg)](https://mahakam-moonlight-studio.github.io/Kertomus/kertomus-1.3.8-demo-720.mp4) | [![Kertomus 1.3.8 — trailer 30 detik dalam Bahasa Indonesia](docs/kertomus-1.3.8-trailer-id-poster.jpg)](https://mahakam-moonlight-studio.github.io/Kertomus/kertomus-1.3.8-trailer-id-720.mp4) |
+| Writing → AI Slop score & De-slop → Text Dump → Story Bible Map → Combos → Chapters → Agent → Local-first. | The same 30-second cut with Indonesian captions and end card. |
+
+Also: [Shorts · 9:16, 30 seconds](https://mahakam-moonlight-studio.github.io/Kertomus/kertomus-1.3.8-short-540.mp4) ·
+[all four 1080p masters, covers, the original score and YouTube copy](video/1.3.8/README.md) ·
+the earlier [three-mode demo on YouTube](https://youtu.be/AeQfeNm-aYg).
 
 ## The paragraph comes back
 

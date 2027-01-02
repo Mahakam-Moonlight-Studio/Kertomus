@@ -2,6 +2,11 @@
 
 All notable changes to Kertomus are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Original score and 1.3.8 video pack.** The four Kertomus 1.3.8 films in [`video/1.3.8/`](video/1.3.8/README.md) now carry an original, copyright-free score synthesised by `video/1.3.8/music.mjs` — no samples and no third-party recordings — with standalone MP3s (`music-30s.mp3`, `music-90s.mp3`) and 720p/vertical web copies in `docs/`. The README and both landing pages now feature the 30-second trailer (English and Indonesian), the 90-second tour and the vertical Shorts cut, served from GitHub Pages.
+
 ## [1.3.8] — 2027-01-01
 
 > The New Studio Edition. Every desk is rebuilt around the manuscript, Writing

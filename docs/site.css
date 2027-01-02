@@ -388,6 +388,7 @@ h1, h2, h3 {
   font-weight: 400;
   letter-spacing: -0.03em;
 }
+.film-head h2 em { color: var(--gold-2); font-style: italic; }
 
 .film-frame {
   margin: 0;
@@ -416,6 +417,51 @@ h1, h2, h3 {
 }
 
 .film-note a { color: var(--gold-2); }
+
+.film-more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.film-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ink-2);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+.film-card:hover,
+.film-card:focus-visible {
+  border-color: rgba(227, 174, 67, 0.45);
+  transform: translateY(-2px);
+}
+.film-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--ink-2);
+}
+.film-card.portrait img { object-position: 50% 16%; }
+.film-card span {
+  padding: 11px 14px 13px;
+  color: var(--paper-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.film-card span b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--gold-2);
+  font-weight: 600;
+}
 
 
 /* ---------- marquee ---------- */
@@ -1487,6 +1533,7 @@ h1, h2, h3 {
   .post-gallery { grid-template-columns: 1fr; gap: 14px; }
   .post-gallery figure.wide { grid-column: auto; }
   .home-shots { grid-template-columns: 1fr; }
+  .film-more { grid-template-columns: 1fr; }
   .rooms { grid-template-columns: 1fr; }
   .room:last-child { grid-column: auto; }
   .numbers { grid-template-columns: 1fr; }
@@ -1519,5 +1566,5 @@ h1, h2, h3 {
   html { scroll-behavior: auto; }
   .strip-track { animation: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
-  .room, .hand-card, .btn { transition: none; }
+  .room, .hand-card, .btn, .film-card { transition: none; }
 }
